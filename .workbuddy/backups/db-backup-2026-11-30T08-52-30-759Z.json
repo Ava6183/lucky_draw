@@ -1,0 +1,383 @@
+{
+  "lottery_tasks": [
+    {
+      "id": "default-event",
+      "name": "年会幸运抽奖",
+      "created_at": "2026-11-20T08:18:35.942Z"
+    },
+    {
+      "id": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "DV 年终TB抽奖",
+      "created_at": "2026-11-23T07:26:28.671Z"
+    }
+  ],
+  "lottery_people": [
+    {
+      "id": "2f28a842-dcfd-4f66-887d-69c379a4e035",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "hanzh8@Lenovo.com",
+      "group_name": "AI",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/2f28a842-dcfd-4f66-887d-69c379a4e035/b8f20c7e-82b3-434e-8815-7d4871be625d.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": "韩老师指得不是一种职业 是对知识得尊重",
+      "display_name": "Felix",
+      "excluded": false
+    },
+    {
+      "id": "abd0353c-2ee4-44b9-9214-4af32c6636b8",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "jinmh3@Lenovo.com",
+      "group_name": "BI",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/abd0353c-2ee4-44b9-9214-4af32c6636b8/e15ce202-7271-4104-8d85-a053ac9b0340.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": "多才多艺金主任",
+      "display_name": "Kelly",
+      "excluded": false
+    },
+    {
+      "id": "9efa6195-c3b8-4f95-af6f-03dd34c884e3",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "songyp4@lenovo.com",
+      "group_name": "BI",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/9efa6195-c3b8-4f95-af6f-03dd34c884e3/fa4a7b36-69bc-47eb-9dba-e49159cbbfc6.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": null,
+      "display_name": "Yunping",
+      "excluded": false
+    },
+    {
+      "id": "e03fdc61-0aec-49d2-88e1-f124c4c17b04",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "nyun@Lenovo.com",
+      "group_name": "BI",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/e03fdc61-0aec-49d2-88e1-f124c4c17b04/88121df2-b133-4f36-937c-1424c3eaf5ea.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": null,
+      "display_name": "QianYun",
+      "excluded": false
+    },
+    {
+      "id": "3f45d060-a316-4164-b50b-fca36f7e55b9",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "zhaohf7@Lenovo.com",
+      "group_name": "DATA",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/3f45d060-a316-4164-b50b-fca36f7e55b9/5d50b81f-9364-41e9-aef6-38972aa40a41.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": "英博资深球迷",
+      "display_name": "海峰",
+      "excluded": false
+    },
+    {
+      "id": "87925d2a-da56-4ec4-afbc-4d1f4920e7bf",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "yuyan10@lenovo.com",
+      "group_name": "OPS",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/87925d2a-da56-4ec4-afbc-4d1f4920e7bf/64fecde7-c9c7-4ba0-9505-b8350355f923.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": null,
+      "display_name": "焱哥",
+      "excluded": false
+    },
+    {
+      "id": "21a46665-be2a-4fb0-b9cb-92ac7a233919",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "guoyf6@lenovo.com",
+      "group_name": "未分组",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/21a46665-be2a-4fb0-b9cb-92ac7a233919/7f0a9478-bb0a-43af-ba36-ff242629ea10.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": "到底是托哥还是马哥",
+      "display_name": "Thomas",
+      "excluded": false
+    },
+    {
+      "id": "4f656049-287e-4090-8139-efc058043047",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "shity1@Lenovo.com",
+      "group_name": "OPS",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/4f656049-287e-4090-8139-efc058043047/b160f9b5-5d9e-4dc5-b799-1cf931ff6243.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": "DV第一深情歌手",
+      "display_name": "黑哥",
+      "excluded": false
+    },
+    {
+      "id": "6325dac3-c0fe-4c44-a03c-86bdc173ef81",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "ateng@Lenovo.com",
+      "group_name": "BI",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/6325dac3-c0fe-4c44-a03c-86bdc173ef81/d95244dc-7ca2-4e2c-8bc0-8035915cff8e.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": null,
+      "display_name": "April",
+      "excluded": false
+    },
+    {
+      "id": "2ac18794-62bf-48b8-a0f7-7a91a3265844",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "dongsy4@Lenovo.com",
+      "group_name": "DATA",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/2ac18794-62bf-48b8-a0f7-7a91a3265844/0a09ebb4-787a-4bf0-a485-72a4cfb99a05.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": "董老板",
+      "display_name": "适宜",
+      "excluded": false
+    },
+    {
+      "id": "f54cf57f-859c-425b-9a9f-5f32a0a45cff",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "zhangyw25@Lenovo.c",
+      "group_name": "OPS",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/f54cf57f-859c-425b-9a9f-5f32a0a45cff/ac295bfd-d42c-48c8-82e3-6047dc27f88d.png",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": null,
+      "display_name": "Ava",
+      "excluded": false
+    },
+    {
+      "id": "bc2b0d3c-ad5a-4bd0-967a-b6978ae4fe73",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "yisun2@Lenovo.com",
+      "group_name": "BI",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/bc2b0d3c-ad5a-4bd0-967a-b6978ae4fe73/3a00ef1e-2961-4d82-a847-832f79a386cd.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": "小艺小艺，我在",
+      "display_name": "小艺",
+      "excluded": false
+    },
+    {
+      "id": "p3",
+      "userId": "default-event",
+      "name": "周可可",
+      "group_name": "产品部",
+      "avatar_url": null,
+      "created_at": "2026-11-20T07:37:35.474Z",
+      "description": null,
+      "display_name": null,
+      "excluded": false
+    },
+    {
+      "id": "p8",
+      "userId": "default-event",
+      "name": "唐果",
+      "group_name": "产品部",
+      "avatar_url": null,
+      "created_at": "2026-11-20T07:37:35.474Z",
+      "description": null,
+      "display_name": null,
+      "excluded": false
+    },
+    {
+      "id": "p1",
+      "userId": "default-event",
+      "name": "林小满",
+      "group_name": "产品部",
+      "avatar_url": null,
+      "created_at": "2026-11-20T07:37:35.474Z",
+      "description": null,
+      "display_name": null,
+      "excluded": false
+    },
+    {
+      "id": "p5",
+      "userId": "default-event",
+      "name": "沈星野",
+      "group_name": "未分组",
+      "avatar_url": null,
+      "created_at": "2026-11-20T07:37:35.474Z",
+      "description": null,
+      "display_name": null,
+      "excluded": false
+    },
+    {
+      "id": "p2",
+      "userId": "default-event",
+      "name": "陈一舟",
+      "group_name": "未分组",
+      "avatar_url": null,
+      "created_at": "2026-11-20T07:37:35.474Z",
+      "description": null,
+      "display_name": null,
+      "excluded": false
+    },
+    {
+      "id": "p6",
+      "userId": "default-event",
+      "name": "苏念",
+      "group_name": "未分组",
+      "avatar_url": null,
+      "created_at": "2026-11-20T07:37:35.474Z",
+      "description": null,
+      "display_name": null,
+      "excluded": false
+    },
+    {
+      "id": "p4",
+      "userId": "default-event",
+      "name": "许知远",
+      "group_name": "未分组",
+      "avatar_url": null,
+      "created_at": "2026-11-20T07:37:35.474Z",
+      "description": null,
+      "display_name": null,
+      "excluded": false
+    },
+    {
+      "id": "p7",
+      "userId": "default-event",
+      "name": "陆予安",
+      "group_name": "未分组",
+      "avatar_url": null,
+      "created_at": "2026-11-20T07:37:35.474Z",
+      "description": null,
+      "display_name": null,
+      "excluded": false
+    },
+    {
+      "id": "fb2dc7fa-b68d-449a-b33b-25a9102b8e81",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "xuym8@Lenovo.com",
+      "group_name": "OPS",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/fb2dc7fa-b68d-449a-b33b-25a9102b8e81/7fbaca31-4700-44a8-b145-8ba4f383a3e5.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": "DV舞王",
+      "display_name": "茂茂",
+      "excluded": false
+    },
+    {
+      "id": "f9365274-b717-4917-8a71-ec0106ce5284",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "wangxy123@Lenovo.c",
+      "group_name": "AI",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/f9365274-b717-4917-8a71-ec0106ce5284/f08789b0-ad86-4a6a-a929-5f338b69e32c.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": "宇宙中心是铁岭DV搞笑看琇哥",
+      "display_name": "绣儿",
+      "excluded": false
+    },
+    {
+      "id": "e2dac057-6af1-489f-92d5-a1e57eb394d1",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "wangzc26@Lenovo.co",
+      "group_name": "BI",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/e2dac057-6af1-489f-92d5-a1e57eb394d1/02ee7845-f82e-4dc3-9b98-1ed047b5648d.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": null,
+      "display_name": "Zucheng",
+      "excluded": false
+    },
+    {
+      "id": "5b4e3d1b-1972-4514-a37f-71863c0656ee",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "sunqs2@Lenovo.com",
+      "group_name": "AI",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/5b4e3d1b-1972-4514-a37f-71863c0656ee/b82a3f35-0ee9-48ea-8abe-db6c67d08a5f.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": null,
+      "display_name": "Qisen",
+      "excluded": false
+    },
+    {
+      "id": "99c149ed-a7a7-4737-8a18-1f1b26aa12f5",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "wangxl66@Lenovo.co",
+      "group_name": "AI",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/99c149ed-a7a7-4737-8a18-1f1b26aa12f5/3bbc2174-5084-4105-968f-7dfe8887315e.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": "磊哥",
+      "display_name": "Lawerance",
+      "excluded": false
+    },
+    {
+      "id": "d4ce2ccf-e3ec-4d31-b888-bfe180daf21e",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "weihy3@Lenovo.com",
+      "group_name": "DATA",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/d4ce2ccf-e3ec-4d31-b888-bfe180daf21e/c6742aae-2a8a-47f9-b8fe-63e4cc6a267e.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": null,
+      "display_name": "海洋",
+      "excluded": false
+    },
+    {
+      "id": "a0f2f9b9-d455-4767-908a-10f42c583b15",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "wqian@lenovo.com",
+      "group_name": "BI",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/a0f2f9b9-d455-4767-908a-10f42c583b15/7340aa5d-11cc-475b-91ac-9455d74d5a19.png",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": null,
+      "display_name": "QQ总",
+      "excluded": false
+    },
+    {
+      "id": "f3e3057e-3434-438c-8cd2-e9918a0aeed1",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "xuhn2@Lenovo.com",
+      "group_name": "AI",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/f3e3057e-3434-438c-8cd2-e9918a0aeed1/39325967-3638-444f-b9df-0c1d3f7dd03c.jpg",
+      "created_at": "2026-11-23T12:03:25.532Z",
+      "description": null,
+      "display_name": "汉诺",
+      "excluded": false
+    },
+    {
+      "id": "28476176-23a7-40f3-80a3-24f9e3cae372",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "zhuym5@lenovo.com",
+      "group_name": "AI",
+      "avatar_url": "https://1n4zz5oerwmacuux.public.blob.vercel-storage.com/lottery/people/28476176-23a7-40f3-80a3-24f9e3cae372/a5017650-4d70-46eb-b9ea-e078629f5f54.jpg",
+      "created_at": "2026-11-24T06:16:50.433Z",
+      "description": null,
+      "display_name": "YiMing",
+      "excluded": false
+    }
+  ],
+  "lottery_groups": [
+    {
+      "id": "c8ff3293bd3f5cab94af19b3b30b3882",
+      "userId": "default-event",
+      "name": "产品部",
+      "created_at": "2026-11-20T08:07:34.850Z"
+    },
+    {
+      "id": "4d1f5251e1966be5f8cc865a118ba7ca",
+      "userId": "default-event",
+      "name": "未分组",
+      "created_at": "2026-11-20T08:07:34.850Z"
+    },
+    {
+      "id": "ab7a513e-d8c0-459c-a48e-e9faf0ed9579",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "未分组",
+      "created_at": "2026-11-23T07:26:32.277Z"
+    },
+    {
+      "id": "5de9982e-c78f-4cb6-bc97-762f6cd08998",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "BI",
+      "created_at": "2026-11-23T12:04:15.512Z"
+    },
+    {
+      "id": "0a92970c-3e95-457b-8b1d-f87a8d3a34aa",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "OPS",
+      "created_at": "2026-11-23T12:04:28.219Z"
+    },
+    {
+      "id": "2b391807-328b-4f3e-bafa-ea003f5ccc34",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "AI",
+      "created_at": "2026-11-23T12:04:47.847Z"
+    },
+    {
+      "id": "ff3f926c-7ddc-4143-be7e-068336e3a707",
+      "userId": "bd5e27af-1df3-442e-a0f6-20979d8ce039",
+      "name": "DATA",
+      "created_at": "2026-11-23T12:05:40.666Z"
+    }
+  ],
+  "lottery_draws": [],
+  "lottery_team_rounds": [],
+  "lottery_teams": [],
+  "lottery_team_members": []
+}
