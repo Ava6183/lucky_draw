@@ -770,3 +770,10 @@ body, .lottery-shell { background: #0a111a; color: #e6f0f5; }
 .brainstorm-pick-chip:hover b { max-width: none; }
 .brainstorm-me div { min-width: 0; }
 .brainstorm-me strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 参与名单：查看全部成员 */
+.people-show-all { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px dashed #2a3c49; background: #111d29; color: #2fe0ca; font-size: 10.5px; font-weight: 650; }
+.people-show-all:hover { border-color: rgba(47, 224, 202, .45); background: #183333; }
+.people-list-modal.people-settings { width: min(100%, 560px); }
+.people-list-full { flex: 1; overflow-y: auto; padding: 4px 18px 12px; }
+.people-list-full .person-row { min-height: 54px; }

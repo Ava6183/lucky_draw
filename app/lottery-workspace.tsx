@@ -9,6 +9,7 @@ import gsap from 'gsap'
 import {
   ArrowDownToLine,
   ChevronDown,
+  ChevronRight,
   CircleHelp,
   Crown,
   Eye,
@@ -317,6 +318,18 @@ export default function LotteryWorkspace() {
     const rest = eligible.filter((person) => !person.excluded)
     return [...excluded, ...rest]
   }, [eligible])
+
+  // 名单卡片只展示前 6 人；其余成员在「全部名单」弹窗里查看和操作，保证每个人都能排除/恢复
+  const PEOPLE_PREVIEW = 6
+  const [peopleListOpen, setPeopleListOpen] = useState(false)
+  const renderPersonRow = (person: Person, index: number) => (
+    <div className={`person-row ${person.excluded ? 'person-row-excluded' : ''} ${drawnIds.has(person.id) ? 'person-drawn' : ''}`} key={person.id}>
+      <div className="person-avatar">{person.avatar ? <img src={person.avatar} alt="" /> : <span className={avatarColors[index % avatarColors.length]}>{person.name.slice(0, 1)}</span>}</div>
+      <div className="person-info"><strong>{person.name}</strong><span>{person.group}</span>{person.description && <span className="person-description">{person.description}</span>}</div>
+      <span className={`person-status ${drawnIds.has(person.id) && !person.excluded ? 'status-won' : ''}`}>{person.excluded ? '已排除' : drawnIds.has(person.id) ? '已中奖' : '待抽取'}</span>
+      <button type="button" className={`person-exclude-toggle ${person.excluded ? 'is-excluded' : ''}`} aria-label={person.excluded ? `恢复 ${person.name} 参与抽奖` : `排除 ${person.name}，不参与抽奖`} title={person.excluded ? '恢复参与抽奖' : '排除，不参与抽奖'} onClick={() => void toggleExcluded(person)} disabled={togglingExcludedId !== null}>{person.excluded ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+    </div>
+  )
 
   async function toggleExcluded(person: Person) {
     if (togglingExcludedId || spinning) return
@@ -730,7 +743,7 @@ export default function LotteryWorkspace() {
             </section>
 
             <aside className="right-rail">
-              <section className="people-card" id="people"><div className="rail-heading"><div><h3>参与名单</h3><span>{eligible.length} 位成员</span></div><button className="more-button" aria-label="编辑人员说明" onClick={openPeopleSettings}><Settings2 size={17} /></button></div><div className="people-filter"><span><Filter size={14} /> {drawMode === 'group' ? activeGroup : '全部成员'}</span><button type="button" onClick={openGroupSettings}><Settings2 size={13} /> 管理分组</button></div><div className="people-list">{visiblePeople.slice(0, 6).map((person) => <div className={`person-row ${person.excluded ? 'person-row-excluded' : ''} ${drawnIds.has(person.id) ? 'person-drawn' : ''}`} key={person.id}><div className="person-avatar">{person.avatar ? <img src={person.avatar} alt="" /> : <span className={avatarColors[people.indexOf(person) % avatarColors.length]}>{person.name.slice(0, 1)}</span>}</div><div className="person-info"><strong>{person.name}</strong><span>{person.group}</span>{person.description && <span className="person-description">{person.description}</span>}</div><span className={`person-status ${drawnIds.has(person.id) && !person.excluded ? 'status-won' : ''}`}>{person.excluded ? '已排除' : drawnIds.has(person.id) ? '已中奖' : '待抽取'}</span><button type="button" className={`person-exclude-toggle ${person.excluded ? 'is-excluded' : ''}`} aria-label={person.excluded ? `恢复 ${person.name} 参与抽奖` : `排除 ${person.name}，不参与抽奖`} title={person.excluded ? '恢复参与抽奖' : '排除，不参与抽奖'} onClick={() => void toggleExcluded(person)} disabled={togglingExcludedId !== null}>{person.excluded ? <EyeOff size={14} /> : <Eye size={14} />}</button></div>)}</div><button type="button" className="add-people" disabled={importing} onClick={() => fileInput.current?.click()}><Plus size={16} /> {importing ? '正在导入…' : '导入更多成员'}</button></section>
+              <section className="people-card" id="people"><div className="rail-heading"><div><h3>参与名单</h3><span>{eligible.length} 位成员</span></div><button className="more-button" aria-label="编辑人员说明" onClick={openPeopleSettings}><Settings2 size={17} /></button></div><div className="people-filter"><span><Filter size={14} /> {drawMode === 'group' ? activeGroup : '全部成员'}</span><button type="button" onClick={openGroupSettings}><Settings2 size={13} /> 管理分组</button></div><div className="people-list">{visiblePeople.slice(0, PEOPLE_PREVIEW).map(renderPersonRow)}{visiblePeople.length > PEOPLE_PREVIEW && <button type="button" className="people-show-all" onClick={() => setPeopleListOpen(true)}>查看全部 {visiblePeople.length} 位成员 · 排除/恢复 <ChevronRight size={13} /></button>}</div><button type="button" className="add-people" disabled={importing} onClick={() => fileInput.current?.click()}><Plus size={16} /> {importing ? '正在导入…' : '导入更多成员'}</button></section>
 
               <section className="recent-card" id="history"><div className="rail-heading"><div><h3>最近的幸运儿</h3><span>每一份好运都值得记录</span></div><button className="history-link" onClick={() => setWinners([])}>全部 <ArrowDownToLine size={14} /></button></div>{recent.length ? <div className="recent-list">{recent.slice(0, 3).map((person, index) => <div className="recent-row" key={`${person.id}-${index}`}><span className="recent-rank">{String(index + 1).padStart(2, '0')}</span><div className="person-avatar recent-avatar">{person.avatar ? <img src={person.avatar} alt="" /> : <span className={avatarColors[people.indexOf(person) % avatarColors.length]}>{person.name.slice(0, 1)}</span>}</div><div className="person-info"><strong>{person.name}</strong><span>{person.group}</span></div><span className="recent-star">✦</span></div>)}</div> : <div className="history-empty"><span className="empty-trophy"><Trophy size={17} /></span><span>第一位幸运儿即将诞生</span></div>}</section>
               <div className="tip-card"><span className="tip-spark"><Sparkles size={15} /></span><div><strong>让现场更有仪式感</strong><p>导入照片名单，抽中的那一刻更令人期待。</p><button onClick={() => fileInput.current?.click()}>立即导入照片 <span>→</span></button></div><button className="tip-close" aria-label="关闭提示"><X size={14} /></button></div>
@@ -739,6 +752,12 @@ export default function LotteryWorkspace() {
           </>
           )}
           <footer className="page-footer"><span>好运签 · 让每一次相聚都有惊喜</span><span>公平 · 随机 · 值得期待</span></footer>
+          {peopleListOpen && <div className="people-settings-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPeopleListOpen(false) }}>
+            <section className="people-settings people-list-modal" role="dialog" aria-modal="true" aria-labelledby="people-list-title" onKeyDown={(event) => { if (event.key === 'Escape') setPeopleListOpen(false) }}>
+              <header className="people-settings-header"><div><h2 id="people-list-title">全部参与成员</h2><p>{drawMode === 'group' ? `当前分组：${activeGroup}` : '全部成员'} · 共 {visiblePeople.length} 人，已排除 {visiblePeople.filter((person) => person.excluded).length} 人。点右侧眼睛图标即可排除或恢复。</p></div><button type="button" className="people-settings-close" aria-label="关闭全部名单" onClick={() => setPeopleListOpen(false)}><X size={17} /></button></header>
+              <div className="people-list people-list-full">{visiblePeople.map(renderPersonRow)}</div>
+            </section>
+          </div>}
           {settingsOpen && <div className="people-settings-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false) }}>
             <section className="people-settings" role="dialog" aria-modal="true" aria-labelledby="people-settings-title" onKeyDown={(event) => { if (event.key === 'Escape') setSettingsOpen(false) }}>
               <header className="people-settings-header"><div><h2 id="people-settings-title">人员名单设置</h2><p>上传成员照片并补充说明；照片上传后会立即保存。</p></div><button type="button" className="people-settings-close" aria-label="关闭设置" onClick={() => setSettingsOpen(false)}><X size={17} /></button></header>
