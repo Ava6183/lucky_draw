@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/scripts/git-commit-guard.mjs",
+            "timeout": 30,
+            "statusMessage": "检查提交内容…"
+          }
+        ]
+      }
+    ]
+  }
+}
