@@ -26,3 +26,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .workbuddy/
+
+# 打包产物（DEPLOY 手册生成的发布包）
+dist/

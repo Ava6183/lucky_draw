@@ -1,9 +1,0 @@
-{
-  "/api/lottery/draw/route": "app/api/lottery/draw/route.js",
-  "/api/lottery/groups/route": "app/api/lottery/groups/route.js",
-  "/api/lottery/photo/route": "app/api/lottery/photo/route.js",
-  "/api/lottery/route": "app/api/lottery/route.js",
-  "/api/lottery/tasks/route": "app/api/lottery/tasks/route.js",
-  "/api/lottery/teams/route": "app/api/lottery/teams/route.js",
-  "/page": "app/page.js"
-}

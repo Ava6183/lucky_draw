@@ -6,8 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/scripts/git-commit-guard.mjs",
-            "timeout": 30,
+            "command": "node .claude/scripts/git-commit-guard.cjs",
+            "timeout": 10,
             "statusMessage": "检查提交内容…"
           }
         ]
