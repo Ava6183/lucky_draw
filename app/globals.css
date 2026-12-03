@@ -733,3 +733,40 @@ body, .lottery-shell { background: #0a111a; color: #e6f0f5; }
   .brainstorm-section-edit-row { grid-template-columns: 1fr; }
   .brainstorm-host-links { flex-direction: column; align-items: stretch; }
 }
+
+/* ============ 头脑风暴：投屏结果页 ============ */
+.brainstorm-result { min-height: 100vh; display: flex; flex-direction: column; gap: 16px; padding: clamp(16px, 3vw, 40px); background: #0a111a; }
+.brainstorm-result .brainstorm-brand { font-size: clamp(18px, 2vw, 26px); }
+.brainstorm-result .brainstorm-stage, .brainstorm-result .brainstorm-timer { font-size: 13px; }
+.result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; }
+.result-team { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid #253644; background: #0f1a24; box-shadow: inset 4px 0 0 var(--team-accent, #2fe0ca); }
+.result-team header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.result-team header strong { color: #e6f0f5; font-size: clamp(15px, 1.3vw, 19px); }
+.result-team header span { color: #91a5b3; font-size: 12px; }
+.result-team ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.result-team ul li { padding: 10px 12px; border-radius: 10px; background: #111d29; border: 1px solid #1f2f3b; color: #dbe7ee; font-size: clamp(13px, 1.1vw, 16px); line-height: 1.5; word-break: break-word; }
+.result-ranked { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: rank; }
+.result-ranked li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; background: #111d29; border: 1px solid #1f2f3b; }
+.result-ranked li.is-top { border-color: rgba(47, 224, 202, .45); background: #10211f; }
+.result-idea { flex: 1; color: #e6f0f5; font-size: clamp(13px, 1.1vw, 17px); line-height: 1.45; word-break: break-word; }
+.result-votes { flex: 0 0 auto; color: #ffd43b; font-weight: 700; font-size: clamp(13px, 1.1vw, 17px); font-variant-numeric: tabular-nums; }
+.result-rank-all { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.result-rank-row { display: flex; align-items: center; gap: 16px; padding: clamp(14px, 1.4vw, 22px) clamp(16px, 1.6vw, 26px); border-radius: 14px; border: 1px solid #253644; background: #0f1a24; box-shadow: inset 5px 0 0 var(--team-accent, #2fe0ca); }
+.result-rank-row.is-champion { border-color: rgba(255, 212, 59, .55); background: rgba(255, 212, 59, .07); box-shadow: inset 5px 0 0 #ffd43b; }
+.result-rank-no { flex: 0 0 auto; width: 2.4em; text-align: center; color: #91a5b3; font-size: clamp(16px, 1.6vw, 24px); font-weight: 800; }
+.result-rank-row.is-champion .result-rank-no { color: #ffd43b; }
+.result-rank-row .result-idea { font-size: clamp(15px, 1.5vw, 22px); }
+.result-rank-row .result-idea-meta { flex: 0 0 auto; color: #91a5b3; font-size: 12px; }
+.result-rank-row .result-votes { font-size: clamp(15px, 1.5vw, 22px); }
+.result-champions { display: flex; align-items: center; gap: 18px; padding: clamp(18px, 2vw, 28px); border-radius: 18px; border: 1px solid rgba(255, 212, 59, .5); background: linear-gradient(120deg, rgba(255, 212, 59, .12), rgba(47, 224, 202, .06)); }
+.result-champions > span { font-size: clamp(34px, 4vw, 56px); line-height: 1; }
+.result-champions strong { display: block; color: #ffd43b; font-size: clamp(14px, 1.3vw, 18px); letter-spacing: 1px; }
+.result-champions p { margin: 6px 0 0; color: #e6f0f5; font-size: clamp(18px, 2vw, 30px); font-weight: 700; line-height: 1.35; word-break: break-word; }
+.brainstorm-back { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 8px; border: 1px solid #2a3c49; background: #111d29; color: #91a5b3; font-size: 11.5px; font-weight: 650; }
+.brainstorm-back:hover { border-color: #3a5261; color: #c1d0d8; }
+.brainstorm-back svg { color: #2fe0ca; }
+.brainstorm-result .brainstorm-back { order: -1; margin-left: 0; height: 34px; padding: 0 12px; font-size: 12px; }
+.brainstorm-pick-chip b { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brainstorm-pick-chip:hover b { max-width: none; }
+.brainstorm-me div { min-width: 0; }
+.brainstorm-me strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

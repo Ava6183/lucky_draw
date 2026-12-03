@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
-import { Check, Clock3, Plus, Send, Sparkles, UsersRound, Vote } from 'lucide-react'
+import { Check, ChevronLeft, Clock3, Plus, Send, Sparkles, UsersRound, Vote } from 'lucide-react'
 import type { SectionDef } from '@/lib/brainstorm-frameworks'
 
-type Person = { personId: string; personName: string; isLeader: boolean }
+type Person = { personId: string; personName: string; displayName: string; isLeader: boolean }
 type Idea = {
   id: string
   sectionKey: string
@@ -64,8 +64,11 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
   // 先用 sessionId 拉到活动（含 roundId），拿到后再带上 personId 拉一次（带视角与我的投票）
   const bootstrap = useSWR<State>(sessionId ? `/api/lottery/brainstorm?roundId=&sessionId=${sessionId}` : null, fetcher)
   const roundId = bootstrap.data?.session?.roundId ?? ''
+  // 投屏/主持人结果页：?view=result 时按主持人视角汇总全场（链接只给主持人）
+  const [view, setResultView] = useState(false)
+  useEffect(() => { setResultView(new URLSearchParams(window.location.search).get('view') === 'result') }, [])
   const query = sessionId && roundId
-    ? `/api/lottery/brainstorm?roundId=${encodeURIComponent(roundId)}&sessionId=${sessionId}${personId ? `&personId=${encodeURIComponent(personId)}` : ''}`
+    ? `/api/lottery/brainstorm?roundId=${encodeURIComponent(roundId)}&sessionId=${sessionId}${personId ? `&personId=${encodeURIComponent(personId)}` : ''}${view ? '&view=host' : ''}`
     : null
   const { data, error, mutate, isLoading } = useSWR<State>(query, fetcher, { refreshInterval: 2500 })
 
@@ -151,10 +154,41 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
   const canCollect = session.stage === 'collecting' && !timedOut && !!me
   const mmss = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`
 
+  if (view) {
+    return (
+      <div className="brainstorm-result">
+        <header className="brainstorm-head">
+          <button type="button" className="outline-button brainstorm-back" onClick={() => history.back()}><ChevronLeft size={14} /> 返回</button>
+          <div className="brainstorm-brand"><Sparkles size={18} /> 头脑风暴 · 全场结果</div>
+          <span className={`brainstorm-stage stage-${session.stage}`}>{STAGE_LABEL[session.stage]}</span>
+          {session.startedAt && session.stage !== 'ended' && (
+            <span className={`brainstorm-timer ${remaining === 0 ? 'is-over' : ''}`}><Clock3 size={14} /> {mmss}</span>
+          )}
+        </header>
+        <ResultBoard teams={teams} stage={session.stage} />
+        {!teams.length && (
+          <p className="brainstorm-empty">这一轮的分队阵容已被重新洗牌（原轮次已不存在）。请让主持人在当前轮次重新开始头脑风暴。</p>
+        )}
+        {session.stage === 'ended' && rankedChampions(teams).length > 0 && (
+          <section className="result-champions">
+            <span>🏆</span>
+            <div>
+              <strong>{rankedChampions(teams).length === 1 ? '本场冠军' : '本场并列入围'}</strong>
+              <p>{rankedChampions(teams).map((idea) => idea.content).join(' / ')}</p>
+            </div>
+          </section>
+        )}
+
+        <footer className="brainstorm-foot"><UsersRound size={13} /> 全场实时同步 · 投屏展示</footer>
+      </div>
+    )
+  }
+
   return (
     <main className="brainstorm-shell">
       <header className="brainstorm-head">
         <div className="brainstorm-brand"><Sparkles size={16} /> 头脑风暴</div>
+        <button type="button" className="brainstorm-back" onClick={() => history.back()}><ChevronLeft size={13} /> 返回</button>
         <span className={`brainstorm-stage stage-${session.stage}`}>{STAGE_LABEL[session.stage]}</span>
         {session.startedAt && session.stage !== 'ended' && (
           <span className={`brainstorm-timer ${remaining === 0 ? 'is-over' : ''}`}><Clock3 size={14} /> {mmss}</span>
@@ -171,8 +205,8 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
               <div className="brainstorm-pick-list">
                 {team.members.map((member) => (
                   <button key={member.personId} type="button" className="brainstorm-pick-chip" onClick={() => pickPerson(member.personId)}>
-                    <i>{member.personName.slice(0, 1)}</i>
-                    <b>{member.personName}</b>
+                    <i>{member.displayName.slice(0, 1)}</i>
+                    <b>{member.displayName}</b>
                     <small>{team.name}</small>
                   </button>
                 ))}
@@ -183,8 +217,8 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
       ) : (
         <>
           <section className={`brainstorm-me team-color-${teamColorIndex % 8}`}>
-            <span className="brainstorm-me-avatar">{me.personName.slice(0, 1)}</span>
-            <div><strong>{me.personName}</strong><span>{viewerTeam?.name}{me.isLeader ? ' · 队长' : ''}</span></div>
+            <span className="brainstorm-me-avatar">{me.displayName.slice(0, 1)}</span>
+            <div><strong>{me.displayName}</strong><span>{viewerTeam?.name}{me.isLeader ? ' · 队长' : ''}</span></div>
             <button type="button" className="brainstorm-me-switch" onClick={() => setPersonId('')}>换人</button>
           </section>
 
@@ -231,14 +265,8 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
             <section className="brainstorm-board">
               <div className="brainstorm-vote-head"><Vote size={16} /><strong>全场投票</strong><span>各队选出的入围想法在这里比拼，最多 3 票（{myFinalVotes.length}/3）</span></div>
               {teams.map((team, index) => {
-                // 全场阶段：能看全场就直接展示各队入围；只能看本队时只展示本队入围
+                // 全场阶段对所有队员展示全部入围想法（入围内容已在队内投票中公开），手机上也需要能投别队的想法
                 const shown = (team.ideas ?? []).filter((idea) => idea.teamTop)
-                if (!team.ideas) return (
-                  <div className={`brainstorm-final-group team-color-${index % 8}`} key={team.id}>
-                    <strong>{team.name}</strong>
-                    <p className="brainstorm-empty">该队想法仅本队可见。</p>
-                  </div>
-                )
                 return (
                   <div className={`brainstorm-final-group team-color-${index % 8}`} key={team.id}>
                     <strong>{team.name}</strong>
@@ -264,6 +292,79 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
 
       <footer className="brainstorm-foot"><UsersRound size={13} /> 实时同步中{me ? ' · 仅显示本队想法' : ''}</footer>
     </main>
+  )
+}
+
+// 投屏结果页：不写作不投票，按阶段把结果铺满全屏（收集看全量、队内投票看队内票数、全场投票/结束看总榜）
+// ended 时取全场票数最高（含并列即为冠军们）
+function rankedChampions(teams: TeamView[]) {
+  const all = teams.flatMap((team) => (team.ideas ?? []).filter((idea) => idea.teamTop))
+  if (!all.length) return []
+  const max = Math.max(...all.map((idea) => idea.finalVotes))
+  return all.filter((idea) => idea.finalVotes === max).sort((a, b) => b.finalVotes - a.finalVotes)
+}
+
+function ResultBoard({ teams, stage }: { teams: TeamView[]; stage: Session['stage'] }) {
+  if (stage === 'collecting') {
+    return (
+      <div className="result-grid">
+        {teams.map((team, index) => (
+          <div className={`result-team team-color-${index % 8}`} key={team.id}>
+            <header><strong>{team.name}</strong><span>{team.members.length} 人 · {team.ideaCount} 条想法</span></header>
+            <ul>
+              {(team.ideas ?? []).map((idea) => <li key={idea.id}>{idea.content}</li>)}
+            </ul>
+            {!team.ideaCount && <p className="brainstorm-empty">本队还没有想法</p>}
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  // 队内投票：每队按队内票数排序
+  if (stage === 'team_vote') {
+    return (
+      <div className="result-grid">
+        {teams.map((team, index) => (
+          <div className={`result-team team-color-${index % 8}`} key={team.id}>
+            <header><strong>{team.name}</strong><span>队内票数</span></header>
+            <ol className="result-ranked">
+              {[...(team.ideas ?? [])].sort((a, b) => b.teamVotes - a.teamVotes).map((idea) => (
+                <li key={idea.id} className={idea.teamTop ? 'is-top' : ''}>
+                  <span className="result-idea">{idea.content}</span>
+                  <span className="result-votes">{idea.teamVotes} 票</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  // 全场投票 / 结束：所有队的入围想法按全场票数排一张总榜
+  const all = teams.flatMap((team, index) => (team.ideas ?? []).filter((idea) => idea.teamTop).map((idea) => ({ ...idea, teamName: team.name, color: index % 8 })))
+  const ranked = [...all].sort((a, b) => b.finalVotes - a.finalVotes || b.teamVotes - a.teamVotes)
+  const medal = ['🥇', '🥈', '🥉']
+  // 按票数排名次，同票同名次（1、1、3…）
+  let lastVotes = Number.NaN
+  let lastRank = 0
+  return (
+    <ol className="result-rank-all">
+      {ranked.map((idea, index) => {
+        if (idea.finalVotes !== lastVotes) { lastVotes = idea.finalVotes; lastRank = index + 1 }
+        const rank = lastRank
+        return (
+          <li key={idea.id} className={`result-rank-row team-color-${idea.color} ${rank === 1 && stage === 'ended' ? 'is-champion' : ''}`}>
+            <span className="result-rank-no">{medal[rank - 1] ?? rank}</span>
+            <span className="result-idea">{idea.content}</span>
+            <span className="result-idea-meta">{idea.teamName}</span>
+            <span className="result-votes">{idea.finalVotes} 票</span>
+          </li>
+        )
+      })}
+      {!ranked.length && <p className="brainstorm-empty">还没有入围想法。</p>}
+    </ol>
   )
 }
 

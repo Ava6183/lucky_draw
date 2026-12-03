@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { brainstormIdeas, brainstormSessions, brainstormVotes, lotteryTeams, lotteryTeamMembers, lotteryTeamRounds } from '@/lib/db/schema'
+import { brainstormIdeas, brainstormSessions, brainstormVotes, lotteryPeople, lotteryTeams, lotteryTeamMembers, lotteryTeamRounds } from '@/lib/db/schema'
 import { FRAMEWORKS, isFrameworkKey, isStage, isVisibility, normalizeSections, type SectionDef } from '@/lib/brainstorm-frameworks'
 import { getLotteryTaskId } from '@/lib/lottery-task'
 
@@ -47,6 +47,29 @@ async function loadSession(userId: string, sessionId: string) {
   return session ?? null
 }
 
+// 名单里的 name 可能是邮箱（可被截断），显示名以 lottery_people.display_name 为准
+async function loadDisplayNames(userId: string) {
+  const rows = await db.select({ id: lotteryPeople.id, displayName: lotteryPeople.displayName })
+    .from(lotteryPeople).where(eq(lotteryPeople.userId, userId))
+  const map = new Map<string, string | null>()
+  for (const row of rows) map.set(row.id, row.displayName)
+  return map
+}
+
+// 队员链接按 sessionId 找活动：先按链接里的 taskId 查，查不到再按 sessionId 反查活动所属任务，
+// 避免队员端因为 taskId 缺失或不一致而误报“活动不存在”。
+async function resolveActivity(request: Request, sessionId: string) {
+  const linkedUserId = await getLotteryTaskId(request)
+  if (!linkedUserId) return { session: null }
+  const direct = await loadSession(linkedUserId, sessionId)
+  if (direct) return { session: direct }
+  // 按 sessionId 反查活动所属任务：队员链接里可能没带 taskId（默认任务时省略），
+  // 也可能带的是页面当前任务而与活动不一致。活动只能按 sessionId 唯一定位。
+  const [owner] = await db.select({ userId: brainstormSessions.userId }).from(brainstormSessions)
+    .where(eq(brainstormSessions.id, sessionId)).limit(1)
+  return { session: owner ? await loadSession(owner.userId, sessionId) : null }
+}
+
 async function loadIdeas(userId: string, sessionId: string) {
   return db.select({
     id: brainstormIdeas.id, teamId: brainstormIdeas.teamId, sectionKey: brainstormIdeas.sectionKey,
@@ -80,8 +103,6 @@ function topByScope(ideas: { id: string; teamId: string; createdAt: Date }[], vo
 
 export async function GET(request: Request) {
   try {
-    const userId = await getLotteryTaskId(request)
-    if (!userId) return NextResponse.json({ error: '抽奖任务不存在，请刷新后重试。' }, { status: 404 })
     const url = new URL(request.url)
     const roundId = url.searchParams.get('roundId')
     const sessionId = url.searchParams.get('sessionId')
@@ -89,15 +110,24 @@ export async function GET(request: Request) {
     // 队员扫码入口一般只有 sessionId（host 链接里不带 taskId 时用默认任务），
     // 因此允许用 sessionId 反查轮次与活动。
     let session: Awaited<ReturnType<typeof loadSession>> | null = null
+    let taskId: string
     if (sessionId) {
-      session = await loadSession(userId, sessionId)
+      const resolved = await resolveActivity(request, sessionId)
+      session = resolved.session
+      const ownerId = session?.userId ?? (await getLotteryTaskId(request))
+      if (!ownerId) return NextResponse.json({ error: '抽奖任务不存在，请刷新后重试。' }, { status: 404 })
       if (!session) return NextResponse.json({ error: '头脑风暴活动不存在，请刷新后重试。' }, { status: 404 })
+      taskId = ownerId
     } else {
+      const linked = await getLotteryTaskId(request)
+      if (!linked) return NextResponse.json({ error: '抽奖任务不存在，请刷新后重试。' }, { status: 404 })
+      taskId = linked
       if (!roundId) return NextResponse.json({ error: '缺少分队轮次。' }, { status: 400 })
       const [found] = await db.select().from(brainstormSessions)
-        .where(and(eq(brainstormSessions.userId, userId), eq(brainstormSessions.roundId, roundId))).limit(1)
+        .where(and(eq(brainstormSessions.userId, taskId), eq(brainstormSessions.roundId, roundId))).limit(1)
       session = found ?? null
     }
+    const userId = taskId
     const effectiveRoundId = session?.roundId ?? roundId!
     if (!session) return NextResponse.json({ session: null, teams: await loadTeams(userId, effectiveRoundId) })
 
@@ -120,13 +150,16 @@ export async function GET(request: Request) {
       map.set(vote.ideaId, (map.get(vote.ideaId) ?? 0) + 1)
     }
 
+    const displayByPerson = await loadDisplayNames(userId)
+    // 全场投票阶段对所有队员公开各队入围想法（入围内容已在队内投票中选出，需要让所有人能投别队的入围）
+    const finalPublic = session.stage === 'final_vote' || session.stage === 'ended'
     const teamViews = teams.map((team) => {
       const teamIdeas = ideas.filter((idea) => idea.teamId === team.id)
-      const visible = seeAll || (viewerTeam && viewerTeam.id === team.id)
+      const visible = seeAll || finalPublic || (viewerTeam && viewerTeam.id === team.id)
       return {
         id: team.id,
         name: team.name,
-        members: team.members,
+        members: team.members.map((member) => ({ ...member, displayName: displayByPerson.get(member.personId) || member.personName })),
         ideaCount: teamIdeas.length,
         ideas: visible
           ? teamIdeas.map((idea) => ({
@@ -174,11 +207,14 @@ function voter(votes: { ideaId: string; voterPersonId: string; scope: string }[]
 
 export async function POST(request: Request) {
   try {
-    const userId = await getLotteryTaskId(request)
-    if (!userId) return NextResponse.json({ error: '抽奖任务不存在，请刷新后重试。' }, { status: 404 })
     const body: unknown = await request.json()
     if (!isObject(body)) return NextResponse.json({ error: '请求内容无效。' }, { status: 400 })
     const action = body.action
+
+    // 开局必须带分队轮次所在的 taskId；队员操作（贴想法/投票）按 sessionId 定位活动所属任务，
+    // 队员链接里不一定带 taskId，因此不能用请求里的 taskId 去限制。
+    const linkedUserId = await getLotteryTaskId(request)
+    if (!linkedUserId) return NextResponse.json({ error: '抽奖任务不存在，请刷新后重试。' }, { status: 404 })
 
     // 开局：新开一场活动。同一轮次上已有的活动会被替换（新活动覆盖旧活动）
     if (action === 'create') {
@@ -193,28 +229,31 @@ export async function POST(request: Request) {
       const voteEnabled = body.voteEnabled !== false
 
       const [round] = await db.select({ id: lotteryTeamRounds.id }).from(lotteryTeamRounds)
-        .where(and(eq(lotteryTeamRounds.id, roundId), eq(lotteryTeamRounds.userId, userId))).limit(1)
+        .where(and(eq(lotteryTeamRounds.id, roundId), eq(lotteryTeamRounds.userId, linkedUserId))).limit(1)
       if (!round) return NextResponse.json({ error: '分队轮次不存在，请刷新后重试。' }, { status: 404 })
 
       // 同一轮次只保留一场：清掉本轮旧场次、旧想法，以及这些旧想法的票（不影响其他轮次）
       const oldSessions = await db.select({ id: brainstormSessions.id }).from(brainstormSessions)
-        .where(and(eq(brainstormSessions.userId, userId), eq(brainstormSessions.roundId, roundId)))
+        .where(and(eq(brainstormSessions.userId, linkedUserId), eq(brainstormSessions.roundId, roundId)))
       const oldIdeas = await db.select({ id: brainstormIdeas.id }).from(brainstormIdeas)
-        .where(and(eq(brainstormIdeas.userId, userId), eq(brainstormIdeas.roundId, roundId)))
+        .where(and(eq(brainstormIdeas.userId, linkedUserId), eq(brainstormIdeas.roundId, roundId)))
       if (oldIdeas.length) await db.delete(brainstormVotes).where(inArray(brainstormVotes.ideaId, oldIdeas.map((idea) => idea.id)))
-      await db.delete(brainstormIdeas).where(and(eq(brainstormIdeas.userId, userId), eq(brainstormIdeas.roundId, roundId)))
+      await db.delete(brainstormIdeas).where(and(eq(brainstormIdeas.userId, linkedUserId), eq(brainstormIdeas.roundId, roundId)))
       if (oldSessions.length) await db.delete(brainstormSessions).where(inArray(brainstormSessions.id, oldSessions.map((s) => s.id)))
 
       const [created] = await db.insert(brainstormSessions).values({
-        id: randomUUID(), userId, roundId, framework, visibility, sections: sectionList,
+        id: randomUUID(), userId: linkedUserId, roundId, framework, visibility, sections: sectionList,
         stage: 'collecting', durationSeconds: duration, voteEnabled, startedAt: new Date(),
       }).returning({ id: brainstormSessions.id })
       return NextResponse.json({ session: { id: created.id, roundId, framework } }, { status: 201 })
     }
 
+    // 贴想法 / 投票 / 改阶段：活动可能属于与链接不同的任务，先按 sessionId 定位活动
     const sessionId = typeof body.sessionId === 'string' ? body.sessionId : ''
-    const session = sessionId ? await loadSession(userId, sessionId) : null
+    const activity = sessionId ? await resolveActivity(request, sessionId) : { session: null }
+    const session = activity.session
     if (!session) return NextResponse.json({ error: '头脑风暴活动不存在，请刷新后重试。' }, { status: 404 })
+    const userId = session.userId
     const teams = await loadTeams(userId, session.roundId)
 
     // 阶段切换 / 修改可见范围 / 重新计时

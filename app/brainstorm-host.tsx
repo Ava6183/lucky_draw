@@ -9,7 +9,7 @@ import { FRAMEWORK_LIST, type FrameworkDef, type FrameworkKey, type SectionDef, 
 import type { TeamRound } from './team-splitter'
 
 type Idea = { id: string; teamId: string; sectionKey: string; authorPersonId: string; content: string; teamVotes: number; finalVotes: number; teamTop: boolean }
-type TeamView = { id: string; name: string; members: { personId: string; personName: string; isLeader: boolean }[]; ideaCount: number; ideas: Idea[] | null }
+type TeamView = { id: string; name: string; members: { personId: string; personName: string; displayName: string; isLeader: boolean }[]; ideaCount: number; ideas: Idea[] | null }
 type Session = {
   id: string
   roundId: string
@@ -58,6 +58,18 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
   const { data, mutate, error } = useSWR<State>(`${apiUrl}&roundId=${encodeURIComponent(round.id)}&view=host`, fetcher, { refreshInterval: 2500 })
   const session = data?.session ?? null
   const teams = useMemo(() => data?.teams ?? [], [data])
+  // 队员链接是 /brainstorm/<sessionId>，主持人本机直接打开时不带 sessionId，会落到分队页，
+  // 所以用接口返回的活动 id 把地址栏补全，刷新后也能直接回到有活动的这一轮。
+  useEffect(() => {
+    if (!session) return
+    const url = new URL(window.location.href)
+    const parts = url.pathname.split('/').filter(Boolean)
+    if (parts[0] !== 'brainstorm' || (parts[1] && parts[1] !== session.id)) return
+    if (url.searchParams.get('taskId') === taskId && parts[1] === session.id) return
+    url.pathname = `/brainstorm/${session.id}`
+    url.searchParams.set('taskId', taskId)
+    window.history.replaceState(null, '', url.toString())
+  }, [session?.id, taskId])
 
   const [setupOpen, setSetupOpen] = useState(false)
   const [framework, setFramework] = useState<FrameworkKey>('action')
@@ -145,12 +157,21 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
 
   function copyLink() {
     if (!session) return
-    const base = taskId === 'default-event' ? '' : `?taskId=${encodeURIComponent(taskId)}`
-    const url = `${window.location.origin}/brainstorm/${session.id}${base}`
+    // 队员链接始终带着活动所属任务的 taskId，避免队员端按默认任务去查
+    const url = `${window.location.origin}/brainstorm/${session.id}?taskId=${encodeURIComponent(taskId)}`
     void navigator.clipboard.writeText(url).then(() => {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1600)
     })
+  }
+
+  // 打开投屏结果页：全屏只读汇总，队员/主持人都不能在那里操作
+  function openHostLink() {
+    if (!session) return
+    const url = `/brainstorm/${session.id}?taskId=${encodeURIComponent(taskId)}&view=result`
+    // 新标签页打开投屏结果，主持人面板留在原标签继续操作；浏览器拦截弹窗时退回当前页
+    const popup = window.open(url, '_blank', 'noopener')
+    if (!popup) window.location.href = url
   }
 
   const stageIndex = session ? STAGES.findIndex((item) => item.value === session.stage) : -1
@@ -180,6 +201,7 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
               <span className={`brainstorm-timer ${remaining === 0 ? 'is-over' : ''}`}><Clock3 size={14} /> {mmss(remaining)}</span>
             )}
             <button type="button" className="outline-button" onClick={copyLink}>{copied ? <><Check size={14} /> 已复制</> : <><Copy size={14} /> 队员链接</>}</button>
+            <button type="button" className="outline-button" onClick={openHostLink}><ExternalLink size={14} /> 打开投屏结果页</button>
             <button type="button" className="outline-button" onClick={() => setSetupOpen((open) => !open)} disabled={busy}><ChevronDown size={14} /> {session ? '活动设置' : '开始活动'}</button>
           </div>
         )}
@@ -285,7 +307,7 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
                       .sort((a, b) => b.teamVotes - a.teamVotes || b.finalVotes - a.finalVotes)
                       .slice(0, session.stage === 'collecting' ? 6 : 4)
                       .map((idea) => {
-                        const author = team.members.find((member) => member.personId === idea.authorPersonId)?.personName
+                        const author = team.members.find((member) => member.personId === idea.authorPersonId)?.displayName
                         return (
                           <li key={idea.id}>
                             <p>{idea.content}</p>

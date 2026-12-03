@@ -186,7 +186,11 @@ export default function LotteryWorkspace() {
   const recent = data?.recent ?? []
   const drawnIds = useMemo(() => new Set(data?.drawnIds ?? []), [data?.drawnIds])
   const [drawMode, setDrawMode] = useState<'all' | 'group'>('all')
+  // 链接里带 ?view=teams（如从头脑风暴面板复制的链接）时直接落到现场分队页
   const [view, setView] = useState<'draw' | 'teams'>('draw')
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('view') === 'teams') setView('teams')
+  }, [])
   const [group, setGroup] = useState('产品部')
   const [drawCount, setDrawCount] = useState(1)
   const [togglingExcludedId, setTogglingExcludedId] = useState<string | null>(null)
