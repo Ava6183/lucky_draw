@@ -610,3 +610,126 @@ body, .lottery-shell { background: #0a111a; color: #e6f0f5; }
 .person-row-excluded .person-info strong { text-decoration: line-through; text-decoration-color: rgba(255, 119, 119, .55); color: #91a5b3; }
 .person-row-excluded .person-status { color: #ff8787; }
 .person-drawn.person-row-excluded .person-status { color: #ff8787; }
+
+/* ============ 头脑风暴：主持人面板 ============ */
+.brainstorm-host { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 14px; border: 1px solid #2a3c49; background: #0f1a24; }
+.brainstorm-host-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brainstorm-host-head h3 { margin: 4px 0 0; color: #e6f0f5; font-size: 15px; letter-spacing: -.2px; }
+.brainstorm-host-sub { display: block; margin-top: 3px; color: #91a5b3; font-size: 11px; }
+.brainstorm-host-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.brainstorm-timer { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(47, 224, 202, .35); background: #183333; color: #2fe0ca; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.brainstorm-timer.is-over { border-color: rgba(255, 119, 119, .4); background: rgba(255, 119, 119, .08); color: #ff8787; }
+
+.brainstorm-setup { display: flex; flex-direction: column; gap: 14px; padding: 14px; border-radius: 12px; border: 1px dashed #2a3c49; background: #0b141d; }
+.brainstorm-setup-row { display: flex; flex-direction: column; gap: 8px; }
+.brainstorm-setup-label { color: #91a5b3; font-size: 11px; font-weight: 650; letter-spacing: .3px; }
+.brainstorm-setup-hint { margin: 0; color: #7f939f; font-size: 11px; line-height: 1.6; }
+.brainstorm-setup-inline { flex-direction: row; align-items: center; gap: 10px; flex-wrap: wrap; }
+.brainstorm-setup-inline input[type="number"] { width: 72px; height: 32px; padding: 0 8px; border-radius: 8px; border: 1px solid #2a3c49; background: #111d29; color: #e6f0f5; font-size: 12px; }
+.brainstorm-inline-check { display: inline-flex; align-items: center; gap: 6px; color: #c1d0d8; font-size: 11px; }
+.brainstorm-framework-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.brainstorm-framework { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid #253644; background: #111d29; text-align: left; transition: border-color .15s, background .15s; }
+.brainstorm-framework strong { color: #e6f0f5; font-size: 12px; font-weight: 650; }
+.brainstorm-framework small { color: #91a5b3; font-size: 10.5px; line-height: 1.4; }
+.brainstorm-framework:hover:not(:disabled) { border-color: #3a5261; }
+.brainstorm-framework.is-active { border-color: #2fe0ca; background: #183333; box-shadow: inset 0 0 0 1px rgba(47, 224, 202, .3); }
+.brainstorm-framework.is-active strong { color: #2fe0ca; }
+.brainstorm-section-edit { display: flex; flex-direction: column; gap: 8px; }
+.brainstorm-section-edit-row { display: grid; grid-template-columns: 150px 1fr; gap: 8px; }
+.brainstorm-section-edit-row input { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #2a3c49; background: #111d29; color: #e6f0f5; font-size: 11.5px; }
+.brainstorm-visibility { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.brainstorm-visibility-item { display: flex; flex-direction: column; gap: 3px; padding: 9px 12px; border-radius: 10px; border: 1px solid #253644; background: #111d29; text-align: left; }
+.brainstorm-visibility-item strong { color: #e6f0f5; font-size: 11.5px; font-weight: 650; }
+.brainstorm-visibility-item small { color: #91a5b3; font-size: 10.5px; }
+.brainstorm-visibility-item.is-active { border-color: #2fe0ca; background: #183333; }
+.brainstorm-visibility-item.is-active strong { color: #2fe0ca; }
+.brainstorm-setup-actions { display: flex; justify-content: flex-end; }
+
+.brainstorm-stage-switch { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.brainstorm-stage-switch .round-chip.is-done { color: #61c8b6; border-color: rgba(47, 224, 202, .2); }
+.brainstorm-host-links { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; border: 1px solid #253644; background: #111d29; }
+.brainstorm-host-links span { display: inline-flex; align-items: center; gap: 7px; color: #91a5b3; font-size: 11px; }
+.brainstorm-host-links svg { color: #2fe0ca; }
+.brainstorm-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.brainstorm-host-team { padding: 12px; border-radius: 12px; border: 1px solid #253644; background: #0d1721; box-shadow: inset 3px 0 0 var(--team-accent, #2fe0ca); }
+.brainstorm-host-team header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.brainstorm-host-team header strong { color: #e6f0f5; font-size: 12.5px; }
+.brainstorm-host-team header span { color: #91a5b3; font-size: 10.5px; }
+.brainstorm-host-team ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.brainstorm-host-team li { padding: 8px 10px; border-radius: 9px; background: #111d29; border: 1px solid #1f2f3b; }
+.brainstorm-host-team li p { margin: 0 0 4px; color: #dbe7ee; font-size: 11.5px; line-height: 1.5; word-break: break-word; }
+.brainstorm-host-team li small { color: #7f939f; font-size: 10px; }
+.brainstorm-host-footer { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: #7f939f; font-size: 10.5px; }
+.brainstorm-host-footer span { display: inline-flex; align-items: center; gap: 5px; }
+.brainstorm-host-footer svg { color: #2fe0ca; }
+.brainstorm-host-footer .outline-button { margin-left: auto; }
+
+/* ============ 头脑风暴：队员页 ============ */
+.brainstorm-shell { min-height: 100vh; display: flex; flex-direction: column; gap: 14px; padding: 16px; max-width: 640px; margin: 0 auto; }
+.brainstorm-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.brainstorm-brand { display: inline-flex; align-items: center; gap: 6px; color: #e6f0f5; font-size: 13px; font-weight: 700; }
+.brainstorm-brand svg { color: #2fe0ca; }
+.brainstorm-stage { padding: 4px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 650; background: #172633; color: #91a5b3; border: 1px solid #253644; }
+.brainstorm-stage.stage-collecting { color: #2fe0ca; border-color: rgba(47, 224, 202, .35); }
+.brainstorm-stage.stage-team_vote, .brainstorm-stage.stage-final_vote { color: #ffd43b; border-color: rgba(255, 212, 59, .35); }
+.brainstorm-head .brainstorm-timer { margin-left: auto; }
+.brainstorm-hint { margin: 0; padding: 22px 16px; color: #91a5b3; font-size: 12.5px; text-align: center; line-height: 1.6; }
+
+.brainstorm-pick { display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 16px; border: 1px solid #253644; background: #111d29; }
+.brainstorm-pick h1 { margin: 0; color: #e6f0f5; font-size: 17px; }
+.brainstorm-pick > p { margin: 0; color: #91a5b3; font-size: 12px; line-height: 1.6; }
+.brainstorm-pick-group { padding: 12px; border-radius: 12px; border: 1px solid #253644; background: #0d1721; box-shadow: inset 3px 0 0 var(--team-accent, #2fe0ca); }
+.brainstorm-pick-group > strong { display: flex; align-items: baseline; gap: 6px; color: #e6f0f5; font-size: 12.5px; }
+.brainstorm-pick-group > strong small { color: #91a5b3; font-size: 10px; font-weight: 500; }
+.brainstorm-pick-list { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.brainstorm-pick-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px 6px 6px; border-radius: 999px; border: 1px solid #253644; background: #111d29; color: #e6f0f5; }
+.brainstorm-pick-chip:hover { border-color: var(--team-accent, #2fe0ca); }
+.brainstorm-pick-chip i { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: #203542; color: #b8f8ec; font-size: 11px; font-style: normal; font-weight: 700; }
+.brainstorm-pick-chip b { font-size: 12px; font-weight: 650; }
+.brainstorm-pick-chip small { color: #7f939f; font-size: 9.5px; }
+
+.brainstorm-me { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid #253644; background: #0d1721; box-shadow: inset 3px 0 0 var(--team-accent, #2fe0ca); }
+.brainstorm-me-avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #203542; color: #b8f8ec; font-size: 14px; font-weight: 700; }
+.brainstorm-me div { display: flex; flex-direction: column; }
+.brainstorm-me strong { color: #e6f0f5; font-size: 13px; }
+.brainstorm-me span { color: #91a5b3; font-size: 11px; }
+.brainstorm-me-switch { margin-left: auto; padding: 5px 10px; border-radius: 8px; border: 1px solid #2a3c49; background: #111d29; color: #91a5b3; font-size: 11px; }
+
+.brainstorm-board { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 16px; border: 1px solid #253644; background: #111d29; }
+.brainstorm-tabs { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; }
+.brainstorm-tabs button { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; padding: 7px 12px; border-radius: 9px; border: 1px solid #253644; background: #0d1721; color: #91a5b3; font-size: 11.5px; font-weight: 650; }
+.brainstorm-tabs button small { padding: 1px 6px; border-radius: 999px; background: #172633; font-size: 9.5px; font-weight: 600; }
+.brainstorm-tabs button.is-active { color: #2fe0ca; border-color: rgba(47, 224, 202, .45); background: #183333; }
+.brainstorm-tabs button.is-active small { background: rgba(47, 224, 202, .18); color: #2fe0ca; }
+.brainstorm-section { display: flex; flex-direction: column; gap: 10px; }
+.brainstorm-section-head { display: flex; flex-direction: column; gap: 2px; }
+.brainstorm-section-head strong { color: #e6f0f5; font-size: 13.5px; }
+.brainstorm-section-head span { color: #91a5b3; font-size: 11px; }
+.brainstorm-ideas { display: flex; flex-direction: column; gap: 8px; }
+.brainstorm-idea { padding: 10px 12px; border-radius: 11px; border: 1px solid #1f2f3b; background: #0d1721; }
+.brainstorm-idea.is-mine { border-color: rgba(47, 224, 202, .3); background: #10211f; }
+.brainstorm-idea.is-voted { border-color: rgba(255, 212, 59, .45); background: rgba(255, 212, 59, .05); }
+.brainstorm-idea p { margin: 0; color: #dbe7ee; font-size: 12.5px; line-height: 1.55; word-break: break-word; }
+.brainstorm-idea-meta { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: #7f939f; font-size: 10px; }
+.brainstorm-idea-mine { padding: 0 6px; border-radius: 999px; background: rgba(47, 224, 202, .15); color: #2fe0ca; font-weight: 650; }
+.brainstorm-vote-count { color: #ffd43b; font-weight: 650; }
+.brainstorm-vote-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; border: 1px solid #2a3c49; background: #111d29; color: #c1d0d8; font-size: 10.5px; font-weight: 650; }
+.brainstorm-vote-btn.is-on { border-color: rgba(255, 212, 59, .5); background: rgba(255, 212, 59, .1); color: #ffd43b; }
+.brainstorm-vote-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.brainstorm-vote-head strong { color: #e6f0f5; font-size: 13.5px; }
+.brainstorm-vote-head span { color: #91a5b3; font-size: 11px; }
+.brainstorm-vote-head svg { color: #ffd43b; align-self: center; }
+.brainstorm-final-group { padding: 12px; border-radius: 12px; border: 1px solid #253644; background: #0d1721; box-shadow: inset 3px 0 0 var(--team-accent, #2fe0ca); display: flex; flex-direction: column; gap: 8px; }
+.brainstorm-final-group > strong { color: #e6f0f5; font-size: 12.5px; }
+.brainstorm-empty { margin: 0; color: #7f939f; font-size: 11.5px; line-height: 1.6; }
+.brainstorm-compose { display: flex; flex-direction: column; gap: 8px; }
+.brainstorm-compose textarea { min-height: 74px; padding: 10px 12px; border-radius: 10px; border: 1px solid #2a3c49; background: #0b141d; color: #e6f0f5; font-size: 12.5px; line-height: 1.5; resize: vertical; }
+.brainstorm-compose textarea:disabled { opacity: .55; }
+.brainstorm-compose .draw-button { align-self: flex-end; height: 38px; min-width: 128px; }
+.brainstorm-foot { display: inline-flex; align-items: center; gap: 6px; justify-content: center; color: #7f939f; font-size: 10px; padding-top: 4px; }
+
+@media (max-width: 640px) {
+  .brainstorm-shell { padding: 12px; }
+  .brainstorm-section-edit-row { grid-template-columns: 1fr; }
+  .brainstorm-host-links { flex-direction: column; align-items: stretch; }
+}

@@ -8,6 +8,7 @@ import {
   Copy,
   Crown,
   Eraser,
+  Lightbulb,
   Lock,
   LockOpen,
   Pencil,
@@ -19,6 +20,7 @@ import {
   X,
 } from 'lucide-react'
 import TeamDealDemo from './team-deal-demo'
+import BrainstormHost from './brainstorm-host'
 import FancySelect from './fancy-select'
 
 type Person = {
@@ -51,6 +53,8 @@ type TeamRound = {
   teams: Team[]
 }
 
+export type { TeamRound }
+
 const TEAM_COLORS = 8
 
 type JsonObject = Record<string, unknown>
@@ -82,6 +86,7 @@ export default function TeamSplitter({ taskId, people, taskApiUrl }: {
   const [leaderPickOpen, setLeaderPickOpen] = useState(false)
   const [selectedLeaderIds, setSelectedLeaderIds] = useState<string[]>([])
   const [copied, setCopied] = useState(false)
+  const [brainstormOpen, setBrainstormOpen] = useState(false)
   const lastLeaderChip = useRef<HTMLSpanElement>(null)
 
   // 默认查看最新一轮；切换任务时重置
@@ -89,6 +94,7 @@ export default function TeamSplitter({ taskId, people, taskApiUrl }: {
     setViewedRoundId(null)
     setSelectedPersonId(null)
     setNotice('')
+    setBrainstormOpen(false)
   }, [taskId])
 
   useEffect(() => {
@@ -344,11 +350,16 @@ export default function TeamSplitter({ taskId, people, taskApiUrl }: {
           <div className="round-toolbar">
             <span className="round-title">{viewedRound.label}<small>{dateLabel} · {viewedRound.teams.length} 队 · {viewedRound.teams.reduce((sum, team) => sum + team.members.length, 0)} 人</small></span>
             <div className="round-toolbar-actions">
+              <button type="button" className={`outline-button ${brainstormOpen ? 'is-active' : ''}`} onClick={() => setBrainstormOpen((open) => !open)} aria-expanded={brainstormOpen}><Lightbulb size={14} /> 头脑风暴</button>
               <button type="button" className="outline-button" onClick={reshuffle} disabled={busy}><RotateCcw size={14} /> 重新洗牌</button>
               <button type="button" className="outline-button" onClick={copyResult} disabled={busy}>{copied ? <><Check size={14} /> 已复制</> : <><Copy size={14} /> 复制结果</>}</button>
               <button type="button" className="outline-button danger" onClick={removeRound} disabled={busy}><Trash2 size={14} /> 删除本轮</button>
             </div>
           </div>
+
+          {brainstormOpen && (
+            <BrainstormHost taskId={taskId} taskApiUrl={taskApiUrl} round={viewedRound} people={people} />
+          )}
 
           <div className="teams-grid">
             {viewedRound.teams.map((team, index) => (

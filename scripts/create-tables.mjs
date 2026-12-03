@@ -66,6 +66,44 @@ const DDL_STATEMENTS = [
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS lottery_team_members_round_person_unique ON lottery_team_members (round_id, person_id)`,
+  // 头脑风暴三张表（挂在现场分队轮次下）
+  `CREATE TABLE IF NOT EXISTS brainstorm_sessions (
+    id text PRIMARY KEY,
+    "userId" text NOT NULL DEFAULT 'default-event',
+    round_id text NOT NULL,
+    framework text NOT NULL,
+    visibility text NOT NULL DEFAULT 'team_only',
+    sections jsonb NOT NULL DEFAULT '[]'::jsonb,
+    stage text NOT NULL DEFAULT 'collecting',
+    duration_seconds integer NOT NULL DEFAULT 480,
+    vote_enabled boolean NOT NULL DEFAULT true,
+    started_at timestamptz,
+    ended_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS brainstorm_sessions_user_round ON brainstorm_sessions ("userId", round_id)`,
+  `CREATE TABLE IF NOT EXISTS brainstorm_ideas (
+    id text PRIMARY KEY,
+    "userId" text NOT NULL DEFAULT 'default-event',
+    round_id text NOT NULL,
+    session_id text NOT NULL,
+    team_id text NOT NULL,
+    section_key text NOT NULL DEFAULT '',
+    author_person_id text NOT NULL,
+    content text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS brainstorm_ideas_session_team ON brainstorm_ideas (session_id, team_id)`,
+  `CREATE TABLE IF NOT EXISTS brainstorm_votes (
+    id text PRIMARY KEY,
+    "userId" text NOT NULL DEFAULT 'default-event',
+    session_id text NOT NULL,
+    idea_id text NOT NULL,
+    voter_person_id text NOT NULL,
+    scope text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS brainstorm_votes_idea_voter_unique ON brainstorm_votes (idea_id, voter_person_id)`,
 ]
 
 function loadEnvValue(key) {

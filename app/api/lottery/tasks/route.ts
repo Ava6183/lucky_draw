@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { desc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { lotteryDraws, lotteryGroups, lotteryPeople, lotteryTasks } from '@/lib/db/schema'
+import { brainstormIdeas, brainstormSessions, brainstormVotes, lotteryDraws, lotteryGroups, lotteryPeople, lotteryTasks, lotteryTeams, lotteryTeamMembers, lotteryTeamRounds } from '@/lib/db/schema'
 import { DEFAULT_LOTTERY_TASK_ID } from '@/lib/lottery-task'
 
 const defaultTask = { id: DEFAULT_LOTTERY_TASK_ID, name: '年会幸运抽奖' }
@@ -20,6 +20,12 @@ export async function DELETE(request: Request) {
     const [task] = await db.select({ id: lotteryTasks.id }).from(lotteryTasks).where(eq(lotteryTasks.id, body.id)).limit(1)
     if (!task) return NextResponse.json({ error: '抽奖任务不存在或已删除。' }, { status: 404 })
 
+    await db.delete(brainstormVotes).where(eq(brainstormVotes.userId, task.id))
+    await db.delete(brainstormIdeas).where(eq(brainstormIdeas.userId, task.id))
+    await db.delete(brainstormSessions).where(eq(brainstormSessions.userId, task.id))
+    await db.delete(lotteryTeamMembers).where(eq(lotteryTeamMembers.userId, task.id))
+    await db.delete(lotteryTeams).where(eq(lotteryTeams.userId, task.id))
+    await db.delete(lotteryTeamRounds).where(eq(lotteryTeamRounds.userId, task.id))
     await db.delete(lotteryDraws).where(eq(lotteryDraws.userId, task.id))
     await db.delete(lotteryPeople).where(eq(lotteryPeople.userId, task.id))
     await db.delete(lotteryGroups).where(eq(lotteryGroups.userId, task.id))
