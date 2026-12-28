@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
 import {
-  Check, ChevronDown, Clock3, Copy, ExternalLink, Play, Square, ThumbsUp, Users, Vote,
+  Check, ChevronDown, ChevronLeft, Clock3, Copy, ExternalLink, Play, QrCode, Square, ThumbsUp, Trash2, Users, Vote,
 } from 'lucide-react'
 import { FRAMEWORK_LIST, type FrameworkDef, type FrameworkKey, type SectionDef, type Stage, type Visibility } from '@/lib/brainstorm-frameworks'
 import type { TeamRound } from './team-splitter'
+import BrainstormQrModal from './brainstorm-qr-modal'
 
 type Idea = { id: string; teamId: string; sectionKey: string; authorPersonId: string; content: string; teamVotes: number; finalVotes: number; teamTop: boolean }
-type TeamView = { id: string; name: string; members: { personId: string; personName: string; displayName: string; isLeader: boolean }[]; ideaCount: number; ideas: Idea[] | null }
+type TeamView = { id: string; name: string; members: { personId: string; personName: string; displayName: string; isLeader: boolean }[]; ideaCount: number; activeMemberCount: number; ideas: Idea[] | null }
 type Session = {
   id: string
   roundId: string
@@ -80,6 +81,7 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [copied, setCopied] = useState(false)
+  const [qrOpen, setQrOpen] = useState(false)
   const [remaining, setRemaining] = useState(0)
 
   const frameworkDef: FrameworkDef = FRAMEWORK_LIST.find((item) => item.key === framework) ?? FRAMEWORK_LIST[0]
@@ -114,7 +116,7 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
     setSections(FRAMEWORK_LIST.find((item) => item.key === key)?.sections ?? [])
   }
 
-  async function call(body: Record<string, unknown>) {
+  async function call(body: Record<string, unknown>, backgroundRevalidate = false) {
     if (busy) return null
     setBusy(true)
     setNotice('')
@@ -126,10 +128,12 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
       })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error ?? '操作失败，请稍后重试。')
-      await mutate()
+      if (backgroundRevalidate) void mutate()
+      else await mutate()
       return result
     } catch (callError) {
       setNotice(callError instanceof Error ? callError.message : '操作失败，请稍后重试。')
+      void mutate()
       return null
     } finally {
       setBusy(false)
@@ -147,13 +151,30 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
   // 结束后再点「收集想法」：重新打开收集并重启计时
   function changeStage(stage: Stage) {
     if (stage === 'ended' && !window.confirm('确定结束本场活动吗？结束后队员将不能再写想法或投票。')) return
-    if (stage === 'collecting' && session?.stage === 'ended') {
-      void call({ action: 'update', stage, restart: true })
+    const restartFromEnded = stage === 'collecting' && session?.stage === 'ended'
+    if (data?.session) {
+      void mutate({
+        ...data,
+        session: {
+          ...data.session,
+          stage,
+          ...(restartFromEnded ? { startedAt: new Date().toISOString(), endedAt: null, collectingOpen: true } : {}),
+        },
+      }, { revalidate: false })
+    }
+    if (restartFromEnded) {
+      void call({ action: 'update', stage, restart: true }, true)
       return
     }
-    void call({ action: 'update', stage })
+    void call({ action: 'update', stage }, true)
   }
-  function changeVisibility(next: Visibility) { setVisibility(next); void call({ action: 'update', visibility: next }) }
+  function changeVisibility(next: Visibility) {
+    setVisibility(next)
+    if (data?.session) {
+      void mutate({ ...data, session: { ...data.session, visibility: next } }, { revalidate: false })
+    }
+    void call({ action: 'update', visibility: next }, true)
+  }
 
   function copyLink() {
     if (!session) return
@@ -175,6 +196,12 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
   }
 
   const stageIndex = session ? STAGES.findIndex((item) => item.value === session.stage) : -1
+  const prevStage: Stage | null = useMemo(() => {
+    if (!session) return null
+    const chain: Stage[] = session.voteEnabled ? ['collecting', 'team_vote', 'final_vote', 'ended'] : ['collecting', 'ended']
+    const idx = chain.indexOf(session.stage)
+    return idx > 0 ? chain[idx - 1] : null
+  }, [session?.stage, session?.voteEnabled])
   const totalIdeas = teams.reduce((sum, team) => sum + team.ideaCount, 0)
   // 重新开始时沿用当前设置；同一轮次只保留一场活动，创建会覆盖旧活动
   async function restartWithCurrentSettings() {
@@ -200,6 +227,7 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
             {session.stage !== 'ended' && session.startedAt && (
               <span className={`brainstorm-timer ${remaining === 0 ? 'is-over' : ''}`}><Clock3 size={14} /> {mmss(remaining)}</span>
             )}
+            <button type="button" className="outline-button" onClick={() => setQrOpen(true)}><QrCode size={14} /> 扫码加入</button>
             <button type="button" className="outline-button" onClick={copyLink}>{copied ? <><Check size={14} /> 已复制</> : <><Copy size={14} /> 队员链接</>}</button>
             <button type="button" className="outline-button" onClick={openHostLink}><ExternalLink size={14} /> 打开投屏结果页</button>
             <button type="button" className="outline-button" onClick={() => setSetupOpen((open) => !open)} disabled={busy}><ChevronDown size={14} /> {session ? '活动设置' : '开始活动'}</button>
@@ -280,6 +308,11 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
       {session && (
         <>
           <div className="brainstorm-stage-switch" role="tablist" aria-label="活动环节">
+            {prevStage && (
+              <button type="button" className="outline-button" onClick={() => changeStage(prevStage)} disabled={busy}>
+                <ChevronLeft size={13} /> 上一环节
+              </button>
+            )}
             {STAGES.map((item, index) => (
               <button key={item.value} type="button" role="tab" aria-selected={item.value === session.stage}
                 className={`round-chip ${item.value === session.stage ? 'is-active' : ''} ${index < stageIndex ? 'is-done' : ''}`}
@@ -288,19 +321,26 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
               </button>
             ))}
             {session.stage === 'collecting' && (
-              <button type="button" className="outline-button" onClick={() => call({ action: 'update', restart: true })} disabled={busy}><Play size={13} /> 重新计时</button>
+              <>
+                <button type="button" className="outline-button" onClick={() => call({ action: 'update', extendSeconds: 60 })} disabled={busy}>+1 分钟</button>
+                <button type="button" className="outline-button" onClick={() => call({ action: 'update', extendSeconds: 180 })} disabled={busy}>+3 分钟</button>
+                <button type="button" className="outline-button" onClick={() => call({ action: 'update', restart: true })} disabled={busy}><Play size={13} /> 重新计时</button>
+              </>
             )}
           </div>
 
           <div className="brainstorm-host-links">
-            <span><Users size={14} /> 把链接发给队员，或投屏展示：队员扫码后从名单选自己</span>
-            <button type="button" className="outline-button" onClick={copyLink}>{copied ? <><Check size={14} /> 已复制</> : <><ExternalLink size={14} /> 复制队员链接</>}</button>
+            <span><Users size={14} /> 把链接或二维码发给队员，扫码后从名单选自己</span>
+            <div className="brainstorm-host-link-btns">
+              <button type="button" className="outline-button" onClick={() => setQrOpen(true)}><QrCode size={14} /> 扫码加入</button>
+              <button type="button" className="outline-button" onClick={copyLink}>{copied ? <><Check size={14} /> 已复制</> : <><ExternalLink size={14} /> 复制队员链接</>}</button>
+            </div>
           </div>
 
           <div className="brainstorm-teams">
             {teams.map((team, index) => (
               <div className={`brainstorm-host-team team-color-${index % 8}`} key={team.id}>
-                <header><strong>{team.name}</strong><span>{team.ideaCount} 条想法</span></header>
+                <header><strong>{team.name}</strong><span>{team.activeMemberCount ?? 0}/{team.members.length} 人已提交 · {team.ideaCount} 条</span></header>
                 {team.ideas ? (
                   <ul>
                     {[...team.ideas]
@@ -311,7 +351,31 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
                         return (
                           <li key={idea.id}>
                             <p>{idea.content}</p>
-                            <small>{author} · 队内 {idea.teamVotes} · 全场 {idea.finalVotes}{idea.teamTop ? ' · 入围' : ''}</small>
+                            <div className="brainstorm-host-idea-meta">
+                              <small>{author} · 队内 {idea.teamVotes} · 全场 {idea.finalVotes}{idea.teamTop ? ' · 入围' : ''}</small>
+                              <button
+                                type="button"
+                                className="brainstorm-host-idea-del"
+                                aria-label="删除这条想法"
+                                title="删除这条想法"
+                                disabled={busy}
+                                onClick={() => {
+                                  if (window.confirm('确定删除这条想法吗？关联投票也会一并清除。')) {
+                                    if (data) {
+                                      void mutate({
+                                        ...data,
+                                        teams: data.teams.map((item) => item.id === team.id && item.ideas
+                                          ? { ...item, ideaCount: Math.max(0, item.ideaCount - 1), ideas: item.ideas.filter((x) => x.id !== idea.id) }
+                                          : item),
+                                      }, { revalidate: false })
+                                    }
+                                    void call({ action: 'deleteIdea', ideaId: idea.id, host: true }, true)
+                                  }
+                                }}
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
                           </li>
                         )
                       })}
@@ -322,6 +386,12 @@ export default function BrainstormHost({ taskId, taskApiUrl, round, people }: {
               </div>
             ))}
           </div>
+
+          <BrainstormQrModal
+            open={qrOpen}
+            onClose={() => setQrOpen(false)}
+            path={`/brainstorm/${session.id}?taskId=${encodeURIComponent(taskId)}`}
+          />
 
           <div className="brainstorm-host-footer">
             <span><Vote size={13} /> 投票：每队队内最多 3 票 · 全场每人最多 3 票（{session.voteEnabled ? '已开启' : '已关闭'}）</span>

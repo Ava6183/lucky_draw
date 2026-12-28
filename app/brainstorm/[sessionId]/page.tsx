@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import useSWR from 'swr'
-import { Check, ChevronLeft, Clock3, Plus, Send, Sparkles, UsersRound, Vote } from 'lucide-react'
+import { Check, ChevronLeft, Clock3, Pencil, Plus, QrCode, Send, Sparkles, Trash2, UsersRound, Vote, X } from 'lucide-react'
 import type { SectionDef } from '@/lib/brainstorm-frameworks'
+import BrainstormQrModal from '../../brainstorm-qr-modal'
 
 type Person = { personId: string; personName: string; displayName: string; isLeader: boolean }
 type Idea = {
@@ -16,7 +18,7 @@ type Idea = {
   finalVotes: number
   teamTop: boolean
 }
-type TeamView = { id: string; name: string; members: Person[]; ideaCount: number; ideas: Idea[] | null }
+type TeamView = { id: string; name: string; members: Person[]; ideaCount: number; activeMemberCount?: number; ideas: Idea[] | null }
 type Session = {
   id: string
   roundId: string
@@ -49,26 +51,37 @@ const STAGE_LABEL: Record<Session['stage'], string> = {
   ended: '已结束',
 }
 
+function getPrevStage(stage: Session['stage'], voteEnabled: boolean): Session['stage'] | null {
+  const chain: Session['stage'][] = voteEnabled ? ['collecting', 'team_vote', 'final_vote', 'ended'] : ['collecting', 'ended']
+  const idx = chain.indexOf(stage)
+  return idx > 0 ? chain[idx - 1] : null
+}
+
 export default function BrainstormPage({ params }: { params: Promise<{ sessionId: string }> }) {
+  const router = useRouter()
   const [sessionId, setSessionId] = useState('')
-  useEffect(() => {
-    void params.then((value) => setSessionId(value.sessionId))
-  }, [params])
-
   const [personId, setPersonId] = useState('')
-  useEffect(() => {
-    if (!sessionId) return
-    setPersonId(window.localStorage.getItem(`brainstorm:${sessionId}:person`) ?? '')
-  }, [sessionId])
-
-  // 先用 sessionId 拉到活动（含 roundId），拿到后再带上 personId 拉一次（带视角与我的投票）
-  const bootstrap = useSWR<State>(sessionId ? `/api/lottery/brainstorm?roundId=&sessionId=${sessionId}` : null, fetcher)
-  const roundId = bootstrap.data?.session?.roundId ?? ''
   // 投屏/主持人结果页：?view=result 时按主持人视角汇总全场（链接只给主持人）
   const [view, setResultView] = useState(false)
-  useEffect(() => { setResultView(new URLSearchParams(window.location.search).get('view') === 'result') }, [])
-  const query = sessionId && roundId
-    ? `/api/lottery/brainstorm?roundId=${encodeURIComponent(roundId)}&sessionId=${sessionId}${personId ? `&personId=${encodeURIComponent(personId)}` : ''}${view ? '&view=host' : ''}`
+  const [taskIdParam, setTaskIdParam] = useState('')
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    void params.then((value) => {
+      if (!active) return
+      const search = new URLSearchParams(window.location.search)
+      setSessionId(value.sessionId)
+      setPersonId(window.localStorage.getItem(`brainstorm:${value.sessionId}:person`) ?? '')
+      setResultView(search.get('view') === 'result')
+      setTaskIdParam(search.get('taskId') ?? '')
+      setReady(true)
+    })
+    return () => { active = false }
+  }, [params])
+
+  const query = ready && sessionId
+    ? `/api/lottery/brainstorm?sessionId=${encodeURIComponent(sessionId)}${taskIdParam ? `&taskId=${encodeURIComponent(taskIdParam)}` : ''}${personId ? `&personId=${encodeURIComponent(personId)}` : ''}${view ? '&view=host' : ''}`
     : null
   const { data, error, mutate, isLoading } = useSWR<State>(query, fetcher, { refreshInterval: 2500 })
 
@@ -81,6 +94,13 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
   const [activeSection, setActiveSection] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [qrOpen, setQrOpen] = useState(false)
+  const [pendingPick, setPendingPick] = useState<{ personId: string; displayName: string; teamName: string } | null>(null)
+  const [previewStage, setPreviewStage] = useState<Session['stage'] | null>(null)
+
+  useEffect(() => {
+    setPreviewStage(null)
+  }, [session?.stage])
 
   // 倒计时以服务端 startedAt 为准，前端只负责渲染
   useEffect(() => {
@@ -103,11 +123,12 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
 
   function pickPerson(nextPersonId: string) {
     setPersonId(nextPersonId)
+    setPendingPick(null)
     window.localStorage.setItem(`brainstorm:${sessionId}:person`, nextPersonId)
     void mutate()
   }
 
-  async function post(body: Record<string, unknown>) {
+  async function post(body: Record<string, unknown>, backgroundRevalidate = false) {
     if (!session) return null
     setBusy(true)
     setNotice('')
@@ -119,10 +140,12 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
       })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error ?? '操作失败，请稍后重试。')
-      await mutate()
+      if (backgroundRevalidate) void mutate()
+      else await mutate()
       return result
     } catch (postError) {
       setNotice(postError instanceof Error ? postError.message : '操作失败，请稍后重试。')
+      void mutate()
       return null
     } finally {
       setBusy(false)
@@ -133,16 +156,65 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
     if (!viewerTeam || !me || busy) return
     const content = (draft[sectionKey] ?? '').trim()
     if (!content) return
-    const result = await post({ action: 'addIdea', teamId: viewerTeam.id, personId: me.personId, sectionKey, content })
+    const result = await post({ action: 'addIdea', teamId: viewerTeam.id, personId: me.personId, sectionKey, content }, true)
     if (result) setDraft((current) => ({ ...current, [sectionKey]: '' }))
   }
 
-  async function vote(idea: Idea, scope: 'team' | 'final') {
-    if (!me || busy) return
-    await post({ action: 'vote', ideaId: idea.id, voterPersonId: me.personId, scope })
+  async function editIdea(ideaId: string, content: string) {
+    if (!me || busy || !data) return false
+    const trimmed = content.trim()
+    if (!trimmed) return false
+    void mutate({
+      ...data,
+      teams: data.teams.map((team) => team.id === viewerTeam?.id && team.ideas
+        ? { ...team, ideas: team.ideas.map((item) => item.id === ideaId ? { ...item, content: trimmed } : item) }
+        : team),
+    }, { revalidate: false })
+    void post({ action: 'editIdea', ideaId, personId: me.personId, content: trimmed }, true)
+    return true
   }
 
-  if (isLoading && !data) return <main className="brainstorm-shell"><p className="brainstorm-hint">正在载入头脑风暴…</p></main>
+  async function deleteIdea(ideaId: string) {
+    if (!me || busy || !data) return
+    void mutate({
+      ...data,
+      teams: data.teams.map((team) => team.id === viewerTeam?.id && team.ideas
+        ? { ...team, ideaCount: Math.max(0, team.ideaCount - 1), ideas: team.ideas.filter((item) => item.id !== ideaId) }
+        : team),
+    }, { revalidate: false })
+    await post({ action: 'deleteIdea', ideaId, personId: me.personId }, true)
+  }
+
+  async function vote(idea: Idea, scope: 'team' | 'final') {
+    if (!me || busy || !data) return
+    const currentList = data.myVotes[scope]
+    const alreadyVoted = currentList.includes(idea.id)
+    if (!alreadyVoted && currentList.length >= 3) {
+      setNotice('最多投 3 票，先取消一票再投。')
+      return
+    }
+    const delta = alreadyVoted ? -1 : 1
+    const nextMyVotes = alreadyVoted ? currentList.filter((id) => id !== idea.id) : [...currentList, idea.id]
+    void mutate({
+      ...data,
+      myVotes: { ...data.myVotes, [scope]: nextMyVotes },
+      teams: data.teams.map((team) => team.ideas
+        ? {
+            ...team,
+            ideas: team.ideas.map((item) => item.id === idea.id
+              ? {
+                  ...item,
+                  teamVotes: scope === 'team' ? Math.max(0, item.teamVotes + delta) : item.teamVotes,
+                  finalVotes: scope === 'final' ? Math.max(0, item.finalVotes + delta) : item.finalVotes,
+                }
+              : item),
+          }
+        : team),
+    }, { revalidate: false })
+    await post({ action: 'vote', ideaId: idea.id, voterPersonId: me.personId, scope }, true)
+  }
+
+  if ((!ready || isLoading) && !data) return <main className="brainstorm-shell"><p className="brainstorm-hint">正在载入头脑风暴…</p></main>
   if (error) return <main className="brainstorm-shell"><p className="brainstorm-hint" role="alert">头脑风暴数据读取失败，请检查活动链接后刷新。</p></main>
   if (!session) return <main className="brainstorm-shell"><p className="brainstorm-hint">这个分队轮次还没有头脑风暴活动，请让主持人先开始。</p></main>
 
@@ -153,17 +225,37 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
   const timedOut = !session.collectingOpen
   const canCollect = session.stage === 'collecting' && !timedOut && !!me
   const mmss = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`
+  const homeHref = taskIdParam ? `/?taskId=${encodeURIComponent(taskIdParam)}` : '/'
 
   if (view) {
+    const joinPath = `/brainstorm/${session.id}${taskIdParam ? `?taskId=${encodeURIComponent(taskIdParam)}` : ''}`
+    const prevStage = getPrevStage(session.stage, session.voteEnabled)
+    async function stepBackStage() {
+      if (!prevStage || busy) return
+      if (!window.confirm(`确定将全场活动退回到「${STAGE_LABEL[prevStage]}」吗？`)) return
+      const payload: Record<string, unknown> = { action: 'update', stage: prevStage }
+      if (session?.stage === 'ended' && prevStage === 'collecting') payload.restart = true
+      await post(payload)
+    }
     return (
       <div className="brainstorm-result">
         <header className="brainstorm-head">
-          <button type="button" className="outline-button brainstorm-back" onClick={() => history.back()}><ChevronLeft size={14} /> 返回</button>
+          <button type="button" className="outline-button brainstorm-back" onClick={() => router.push(homeHref)}><ChevronLeft size={14} /> 返回主页</button>
           <div className="brainstorm-brand"><Sparkles size={18} /> 头脑风暴 · 全场结果</div>
           <span className={`brainstorm-stage stage-${session.stage}`}>{STAGE_LABEL[session.stage]}</span>
           {session.startedAt && session.stage !== 'ended' && (
             <span className={`brainstorm-timer ${remaining === 0 ? 'is-over' : ''}`}><Clock3 size={14} /> {mmss}</span>
           )}
+          <div className="brainstorm-result-actions">
+            {prevStage && (
+              <button type="button" className="outline-button" onClick={() => void stepBackStage()} disabled={busy}>
+                <ChevronLeft size={14} /> 退回上一环节
+              </button>
+            )}
+            <button type="button" className="outline-button" onClick={() => setQrOpen(true)}>
+              <QrCode size={15} /> 扫码加入
+            </button>
+          </div>
         </header>
         <ResultBoard teams={teams} stage={session.stage} />
         {!teams.length && (
@@ -180,15 +272,25 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
         )}
 
         <footer className="brainstorm-foot"><UsersRound size={13} /> 全场实时同步 · 投屏展示</footer>
+        <BrainstormQrModal open={qrOpen} onClose={() => setQrOpen(false)} path={joinPath} />
       </div>
     )
   }
+
+  const displayStage = previewStage ?? session.stage
+  const isPreview = previewStage !== null
+  const prevForDisplay = getPrevStage(displayStage, session.voteEnabled)
 
   return (
     <main className="brainstorm-shell">
       <header className="brainstorm-head">
         <div className="brainstorm-brand"><Sparkles size={16} /> 头脑风暴</div>
-        <button type="button" className="brainstorm-back" onClick={() => history.back()}><ChevronLeft size={13} /> 返回</button>
+        <button type="button" className="brainstorm-back" onClick={() => router.push(homeHref)}><ChevronLeft size={13} /> 返回主页</button>
+        {me && prevForDisplay && (
+          <button type="button" className="brainstorm-stage-back" onClick={() => setPreviewStage(prevForDisplay)}>
+            <ChevronLeft size={13} /> 回看上一环节
+          </button>
+        )}
         <span className={`brainstorm-stage stage-${session.stage}`}>{STAGE_LABEL[session.stage]}</span>
         {session.startedAt && session.stage !== 'ended' && (
           <span className={`brainstorm-timer ${remaining === 0 ? 'is-over' : ''}`}><Clock3 size={14} /> {mmss}</span>
@@ -199,12 +301,28 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
         <section className="brainstorm-pick">
           <h1>先选一下你是谁</h1>
           <p>从本轮分组名单里找到自己的名字，之后写想法、投票都会记在你名下。</p>
+          {pendingPick && (
+            <div className="brainstorm-pick-confirm" role="status">
+              <span>确认以 <b>{pendingPick.displayName}</b>（{pendingPick.teamName}）身份加入吗？</span>
+              <div className="brainstorm-pick-confirm-actions">
+                <button type="button" className="draw-button" onClick={() => pickPerson(pendingPick.personId)}>
+                  <Check size={14} /> 确认加入
+                </button>
+                <button type="button" className="outline-button" onClick={() => setPendingPick(null)}>重选</button>
+              </div>
+            </div>
+          )}
           {teams.map((team, index) => (
             <div className={`brainstorm-pick-group team-color-${index % 8}`} key={team.id}>
               <strong>{team.name}<small>{team.members.length} 人</small></strong>
               <div className="brainstorm-pick-list">
                 {team.members.map((member) => (
-                  <button key={member.personId} type="button" className="brainstorm-pick-chip" onClick={() => pickPerson(member.personId)}>
+                  <button
+                    key={member.personId}
+                    type="button"
+                    className={`brainstorm-pick-chip ${pendingPick?.personId === member.personId ? 'is-selected' : ''}`}
+                    onClick={() => setPendingPick({ personId: member.personId, displayName: member.displayName, teamName: team.name })}
+                  >
                     <i>{member.displayName.slice(0, 1)}</i>
                     <b>{member.displayName}</b>
                     <small>{team.name}</small>
@@ -224,7 +342,16 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
 
           {notice && <p className="team-notice" role="status">{notice}</p>}
 
-          {session.stage === 'collecting' && (
+          {isPreview && (
+            <div className="brainstorm-preview-bar" role="status">
+              <span>当前为只读回看：{STAGE_LABEL[displayStage]}</span>
+              <button type="button" className="outline-button" onClick={() => setPreviewStage(null)}>
+                回到当前环节（{STAGE_LABEL[session.stage]}）
+              </button>
+            </div>
+          )}
+
+          {displayStage === 'collecting' && (
             <section className="brainstorm-board">
               {session.sections.length > 0 && (
                 <div className="brainstorm-tabs" role="tablist">
@@ -241,50 +368,58 @@ export default function BrainstormPage({ params }: { params: Promise<{ sessionId
               {session.sections.length > 0 ? (
                 session.sections.filter((section) => section.key === activeSection).map((section) => (
                   <IdeaSection key={section.key} section={section} ideas={teamIdeas.filter((idea) => idea.sectionKey === section.key)}
-                    canCollect={canCollect} busy={busy} value={draft[section.key] ?? ''} me={me.personId}
+                    canCollect={!isPreview && canCollect} readOnly={isPreview} busy={busy} value={draft[section.key] ?? ''} me={me.personId}
                     onChange={(value) => setDraft((current) => ({ ...current, [section.key]: value }))}
-                    onSubmit={() => addIdea(section.key)} timedOut={timedOut} />
+                    onSubmit={() => addIdea(section.key)} onEdit={editIdea} onDelete={deleteIdea} timedOut={timedOut} />
                 ))
               ) : (
                 <IdeaSection section={{ key: '', label: '想法墙', prompt: '把你的想法写下来，越具体越好。' }}
-                  ideas={teamIdeas} canCollect={canCollect} busy={busy} value={draft[''] ?? ''} me={me.personId}
+                  ideas={teamIdeas} canCollect={!isPreview && canCollect} readOnly={isPreview} busy={busy} value={draft[''] ?? ''} me={me.personId}
                   onChange={(value) => setDraft((current) => ({ ...current, '': value }))}
-                  onSubmit={() => addIdea('')} timedOut={timedOut} />
+                  onSubmit={() => addIdea('')} onEdit={editIdea} onDelete={deleteIdea} timedOut={timedOut} />
               )}
             </section>
           )}
 
-          {session.stage === 'team_vote' && session.voteEnabled && (
+          {displayStage === 'team_vote' && session.voteEnabled && (
             <section className="brainstorm-board">
-              <div className="brainstorm-vote-head"><Vote size={16} /><strong>队内投票</strong><span>从本队想法里选最喜欢的，最多 3 票（{myTeamVotes.length}/3）</span></div>
-              <IdeaList ideas={teamIdeas} mode="team" myVotes={myTeamVotes} busy={busy} me={me.personId} onVote={vote} />
+              <div className="brainstorm-vote-head">
+                <Vote size={16} />
+                <strong>队内投票{isPreview ? '（只读回看）' : ''}</strong>
+                <span>{isPreview ? '展示本队想法与队内票数' : `从本队想法里选最喜欢的，最多 3 票（${myTeamVotes.length}/3）`}</span>
+              </div>
+              <IdeaList ideas={teamIdeas} mode={isPreview ? 'view' : 'team'} voteScope="team" myVotes={myTeamVotes} busy={busy} me={me.personId} onVote={vote} />
             </section>
           )}
 
-          {session.stage === 'final_vote' && session.voteEnabled && (
+          {displayStage === 'final_vote' && session.voteEnabled && (
             <section className="brainstorm-board">
-              <div className="brainstorm-vote-head"><Vote size={16} /><strong>全场投票</strong><span>各队选出的入围想法在这里比拼，最多 3 票（{myFinalVotes.length}/3）</span></div>
+              <div className="brainstorm-vote-head">
+                <Vote size={16} />
+                <strong>全场投票{isPreview ? '（只读回看）' : ''}</strong>
+                <span>{isPreview ? '展示各队入围想法与全场票数' : `各队选出的入围想法在这里比拼，最多 3 票（${myFinalVotes.length}/3）`}</span>
+              </div>
               {teams.map((team, index) => {
                 // 全场阶段对所有队员展示全部入围想法（入围内容已在队内投票中公开），手机上也需要能投别队的想法
                 const shown = (team.ideas ?? []).filter((idea) => idea.teamTop)
                 return (
                   <div className={`brainstorm-final-group team-color-${index % 8}`} key={team.id}>
                     <strong>{team.name}</strong>
-                    <IdeaList ideas={shown} mode="final" myVotes={myFinalVotes} busy={busy} me={me.personId} onVote={vote} />
+                    <IdeaList ideas={shown} mode={isPreview ? 'view' : 'final'} voteScope="final" myVotes={myFinalVotes} busy={busy} me={me.personId} onVote={vote} />
                   </div>
                 )
               })}
             </section>
           )}
 
-          {session.stage === 'ended' && (
+          {displayStage === 'ended' && (
             <section className="brainstorm-board">
               <div className="brainstorm-vote-head"><Check size={16} /><strong>本场头脑风暴已结束</strong><span>感谢参与！</span></div>
               <IdeaList ideas={teamIdeas} mode="view" myVotes={[]} busy={busy} me={me.personId} onVote={vote} />
             </section>
           )}
 
-          {session.stage === 'team_vote' && !session.voteEnabled && (
+          {displayStage === 'team_vote' && !session.voteEnabled && (
             <section className="brainstorm-board"><p className="brainstorm-hint">本场不投票，等待主持人公布结果…</p></section>
           )}
         </>
@@ -310,7 +445,7 @@ function ResultBoard({ teams, stage }: { teams: TeamView[]; stage: Session['stag
       <div className="result-grid">
         {teams.map((team, index) => (
           <div className={`result-team team-color-${index % 8}`} key={team.id}>
-            <header><strong>{team.name}</strong><span>{team.members.length} 人 · {team.ideaCount} 条想法</span></header>
+            <header><strong>{team.name}</strong><span>{team.activeMemberCount ?? 0}/{team.members.length} 人已提交 · {team.ideaCount} 条</span></header>
             <ul>
               {(team.ideas ?? []).map((idea) => <li key={idea.id}>{idea.content}</li>)}
             </ul>
@@ -368,53 +503,110 @@ function ResultBoard({ teams, stage }: { teams: TeamView[]; stage: Session['stag
   )
 }
 
-function IdeaSection({ section, ideas, canCollect, busy, value, me, onChange, onSubmit, timedOut }: {
+function IdeaSection({ section, ideas, canCollect, readOnly = false, busy, value, me, onChange, onSubmit, onEdit, onDelete, timedOut }: {
   section: SectionDef
   ideas: Idea[]
   canCollect: boolean
+  readOnly?: boolean
   busy: boolean
   value: string
   me: string
   onChange: (value: string) => void
   onSubmit: () => void
+  onEdit: (ideaId: string, content: string) => Promise<boolean>
+  onDelete: (ideaId: string) => Promise<void>
   timedOut: boolean
 }) {
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editDraft, setEditDraft] = useState('')
+
+  async function saveEdit(ideaId: string) {
+    const ok = await onEdit(ideaId, editDraft)
+    if (ok) {
+      setEditingId(null)
+      setEditDraft('')
+    }
+  }
+
   return (
     <div className="brainstorm-section">
       <div className="brainstorm-section-head"><strong>{section.label}</strong><span>{section.prompt}</span></div>
       <div className="brainstorm-ideas">
         {ideas.length === 0 && <p className="brainstorm-empty">还没人在这里写想法，你可以先来一条。</p>}
-        {ideas.map((idea) => (
-          <article key={idea.id} className={`brainstorm-idea ${idea.authorPersonId === me ? 'is-mine' : ''}`}>
-            <p>{idea.content}</p>
-            <div className="brainstorm-idea-meta">
-              {idea.authorPersonId === me && <span className="brainstorm-idea-mine">我</span>}
-              <span>{new Date(idea.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</span>
-            </div>
-          </article>
-        ))}
+        {ideas.map((idea) => {
+          const isMine = idea.authorPersonId === me
+          const isEditing = editingId === idea.id
+          return (
+            <article key={idea.id} className={`brainstorm-idea ${isMine ? 'is-mine' : ''}`}>
+              {isEditing ? (
+                <div className="brainstorm-idea-edit">
+                  <textarea
+                    value={editDraft}
+                    maxLength={280}
+                    disabled={busy}
+                    onChange={(event) => setEditDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') void saveEdit(idea.id)
+                      if (event.key === 'Escape') setEditingId(null)
+                    }}
+                  />
+                  <div className="brainstorm-idea-edit-actions">
+                    <button type="button" className="outline-button" onClick={() => setEditingId(null)} disabled={busy}><X size={12} /> 取消</button>
+                    <button type="button" className="draw-button" onClick={() => void saveEdit(idea.id)} disabled={busy || !editDraft.trim()}><Check size={12} /> 保存</button>
+                  </div>
+                </div>
+              ) : (
+                <p>{idea.content}</p>
+              )}
+              <div className="brainstorm-idea-meta">
+                {isMine && <span className="brainstorm-idea-mine">我</span>}
+                <span>{new Date(idea.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</span>
+                {isMine && canCollect && !isEditing && (
+                  <div className="brainstorm-idea-actions">
+                    <button type="button" aria-label="编辑这条想法" onClick={() => { setEditingId(idea.id); setEditDraft(idea.content) }} disabled={busy}>
+                      <Pencil size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="撤回这条想法"
+                      disabled={busy}
+                      onClick={() => {
+                        if (window.confirm('确定撤回这条想法吗？')) void onDelete(idea.id)
+                      }}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </article>
+          )
+        })}
       </div>
-      <div className="brainstorm-compose">
-        <textarea value={value} maxLength={280} placeholder={timedOut ? '收集阶段已结束' : section.prompt}
-          disabled={!canCollect || busy} onChange={(event) => onChange(event.target.value)}
-          onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') onSubmit() }} />
-        <button type="button" className="draw-button" onClick={onSubmit} disabled={!canCollect || busy || !value.trim()}>
-          <Send size={15} /> {busy ? '提交中…' : '贴上去'}
-        </button>
-      </div>
+      {!readOnly && (
+        <div className="brainstorm-compose">
+          <textarea value={value} maxLength={280} placeholder={timedOut ? '收集阶段已结束' : section.prompt}
+            disabled={!canCollect || busy} onChange={(event) => onChange(event.target.value)}
+            onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') onSubmit() }} />
+          <button type="button" className="draw-button" onClick={onSubmit} disabled={!canCollect || busy || !value.trim()}>
+            <Send size={15} /> {busy ? '提交中…' : '贴上去'}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
 
-function IdeaList({ ideas, mode, myVotes, busy, me, onVote }: {
+function IdeaList({ ideas, mode, voteScope, myVotes, busy, me, onVote }: {
   ideas: Idea[]
   mode: 'team' | 'final' | 'view'
+  voteScope?: 'team' | 'final'
   myVotes: string[]
   busy: boolean
   me: string
   onVote: (idea: Idea, scope: 'team' | 'final') => void
 }) {
-  const scope = mode === 'view' ? 'team' : mode
+  const scope = voteScope ?? (mode === 'view' ? 'team' : mode)
   const ranked = [...ideas].sort((a, b) => (scope === 'final' ? b.finalVotes - a.finalVotes : b.teamVotes - a.teamVotes))
   if (!ranked.length) return <p className="brainstorm-empty">暂时没有可投票的想法。</p>
   return (

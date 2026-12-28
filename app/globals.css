@@ -777,3 +777,45 @@ body, .lottery-shell { background: #0a111a; color: #e6f0f5; }
 .people-list-modal.people-settings { width: min(100%, 560px); }
 .people-list-full { flex: 1; overflow-y: auto; padding: 4px 18px 12px; }
 .people-list-full .person-row { min-height: 54px; }
+
+/* ============ 头脑风暴：扫码弹窗 & 现场交互增强 ============ */
+.brainstorm-host-link-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.brainstorm-host-idea-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.brainstorm-host-idea-del { padding: 3px 6px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: #7f939f; line-height: 1; }
+.brainstorm-host-idea-del:hover:not(:disabled) { color: #ff7777; border-color: rgba(255, 119, 119, .35); background: rgba(255, 119, 119, .08); }
+
+.brainstorm-result-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.brainstorm-stage-back { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(47, 224, 202, .35); background: #132828; color: #2fe0ca; font-size: 11.5px; font-weight: 650; }
+.brainstorm-stage-back:hover { background: #183333; }
+.brainstorm-preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255, 212, 59, .35); background: rgba(255, 212, 59, .08); color: #ffd43b; font-size: 12px; }
+.brainstorm-pick-chip.is-selected { border-color: #2fe0ca; background: #183333; box-shadow: inset 0 0 0 1px rgba(47, 224, 202, .35); }
+.brainstorm-pick-confirm { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(47, 224, 202, .45); background: #132828; color: #e6f0f5; font-size: 12.5px; }
+.brainstorm-pick-confirm b { color: #2fe0ca; }
+.brainstorm-pick-confirm-actions { display: flex; align-items: center; gap: 8px; }
+.brainstorm-pick-confirm-actions .draw-button { height: 34px; min-width: 96px; padding: 0 14px; font-size: 12px; }
+
+.brainstorm-idea-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.brainstorm-idea-actions button { padding: 4px 7px; border-radius: 6px; border: 1px solid #253644; background: #111d29; color: #91a5b3; line-height: 1; }
+.brainstorm-idea-actions button:hover:not(:disabled) { color: #e6f0f5; border-color: #3a5261; }
+.brainstorm-idea-edit { display: flex; flex-direction: column; gap: 8px; }
+.brainstorm-idea-edit textarea { min-height: 64px; padding: 8px 10px; border-radius: 8px; border: 1px solid #2fe0ca; background: #0b141d; color: #e6f0f5; font-size: 12.5px; line-height: 1.5; resize: vertical; }
+.brainstorm-idea-edit-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.brainstorm-idea-edit-actions .draw-button { height: 30px; min-width: 78px; padding: 0 12px; font-size: 11.5px; }
+
+.brainstorm-qr-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(6, 11, 17, .76); backdrop-filter: blur(4px); }
+.brainstorm-qr-modal { width: min(100%, 390px); display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 16px; border: 1px solid #2a3c49; background: #111d29; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); }
+.brainstorm-qr-head { display: flex; align-items: center; justify-content: space-between; color: #e6f0f5; font-size: 14px; font-weight: 700; }
+.brainstorm-qr-head span { display: inline-flex; align-items: center; gap: 7px; }
+.brainstorm-qr-head svg { color: #2fe0ca; }
+.brainstorm-qr-close { padding: 4px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: #91a5b3; }
+.brainstorm-qr-close:hover { color: #e6f0f5; background: #172633; }
+.brainstorm-qr-box { display: grid; place-items: center; padding: 14px; border-radius: 12px; background: #ffffff; }
+.brainstorm-qr-box img { display: block; width: 240px; height: 240px; }
+.brainstorm-qr-tip { margin: 0; color: #91a5b3; font-size: 11.5px; line-height: 1.55; text-align: center; }
+.brainstorm-qr-warn { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border-radius: 10px; border: 1px solid rgba(255, 212, 59, .35); background: rgba(255, 212, 59, .08); color: #ffd43b; font-size: 11px; line-height: 1.5; }
+.brainstorm-qr-origin { display: flex; align-items: center; gap: 8px; }
+.brainstorm-qr-origin label { flex: 0 0 auto; color: #91a5b3; font-size: 11px; }
+.brainstorm-qr-origin input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #2a3c49; background: #0b141d; color: #e6f0f5; font-size: 11.5px; }
+.brainstorm-qr-url { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid #253644; background: #0d1721; }
+.brainstorm-qr-url code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #91a5b3; font-size: 10.5px; }
+.brainstorm-qr-url .outline-button { flex: 0 0 auto; }
