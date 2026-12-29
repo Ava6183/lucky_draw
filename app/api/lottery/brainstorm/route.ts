@@ -18,11 +18,13 @@ const MAX_VOTES_FINAL = 3
 type TeamRow = { id: string; name: string; sortOrder: number; members: { personId: string; personName: string; isLeader: boolean }[] }
 
 async function loadTeams(userId: string, roundId: string): Promise<TeamRow[]> {
-  const teams = await db.select({ id: lotteryTeams.id, name: lotteryTeams.name, sortOrder: lotteryTeams.sortOrder })
-    .from(lotteryTeams).where(and(eq(lotteryTeams.userId, userId), eq(lotteryTeams.roundId, roundId))).orderBy(asc(lotteryTeams.sortOrder))
+  const [teams, members] = await Promise.all([
+    db.select({ id: lotteryTeams.id, name: lotteryTeams.name, sortOrder: lotteryTeams.sortOrder })
+      .from(lotteryTeams).where(and(eq(lotteryTeams.userId, userId), eq(lotteryTeams.roundId, roundId))).orderBy(asc(lotteryTeams.sortOrder)),
+    db.select({ teamId: lotteryTeamMembers.teamId, personId: lotteryTeamMembers.personId, personName: lotteryTeamMembers.personName, isLeader: lotteryTeamMembers.isLeader })
+      .from(lotteryTeamMembers).where(and(eq(lotteryTeamMembers.userId, userId), eq(lotteryTeamMembers.roundId, roundId))),
+  ])
   if (teams.length === 0) return []
-  const members = await db.select({ teamId: lotteryTeamMembers.teamId, personId: lotteryTeamMembers.personId, personName: lotteryTeamMembers.personName, isLeader: lotteryTeamMembers.isLeader })
-    .from(lotteryTeamMembers).where(and(eq(lotteryTeamMembers.userId, userId), eq(lotteryTeamMembers.roundId, roundId)))
   const byTeam = new Map<string, TeamRow['members']>()
   for (const m of members) {
     const arr = byTeam.get(m.teamId) ?? []
@@ -41,9 +43,9 @@ function personInTeam(team: TeamRow | undefined, personId: string) {
   return !!team && team.members.some((m) => m.personId === personId)
 }
 
-async function loadSession(userId: string, sessionId: string) {
+async function loadSessionById(sessionId: string) {
   const [session] = await db.select().from(brainstormSessions)
-    .where(and(eq(brainstormSessions.id, sessionId), eq(brainstormSessions.userId, userId))).limit(1)
+    .where(eq(brainstormSessions.id, sessionId)).limit(1)
   return session ?? null
 }
 
@@ -54,20 +56,6 @@ async function loadDisplayNames(userId: string) {
   const map = new Map<string, string | null>()
   for (const row of rows) map.set(row.id, row.displayName)
   return map
-}
-
-// 队员链接按 sessionId 找活动：先按链接里的 taskId 查，查不到再按 sessionId 反查活动所属任务，
-// 避免队员端因为 taskId 缺失或不一致而误报“活动不存在”。
-async function resolveActivity(request: Request, sessionId: string) {
-  const linkedUserId = await getLotteryTaskId(request)
-  if (!linkedUserId) return { session: null }
-  const direct = await loadSession(linkedUserId, sessionId)
-  if (direct) return { session: direct }
-  // 按 sessionId 反查活动所属任务：队员链接里可能没带 taskId（默认任务时省略），
-  // 也可能带的是页面当前任务而与活动不一致。活动只能按 sessionId 唯一定位。
-  const [owner] = await db.select({ userId: brainstormSessions.userId }).from(brainstormSessions)
-    .where(eq(brainstormSessions.id, sessionId)).limit(1)
-  return { session: owner ? await loadSession(owner.userId, sessionId) : null }
 }
 
 async function loadIdeas(userId: string, sessionId: string) {
@@ -109,15 +97,12 @@ export async function GET(request: Request) {
 
     // 队员扫码入口一般只有 sessionId（host 链接里不带 taskId 时用默认任务），
     // 因此允许用 sessionId 反查轮次与活动。
-    let session: Awaited<ReturnType<typeof loadSession>> | null = null
+    let session: Awaited<ReturnType<typeof loadSessionById>> | null = null
     let taskId: string
     if (sessionId) {
-      const resolved = await resolveActivity(request, sessionId)
-      session = resolved.session
-      const ownerId = session?.userId ?? (await getLotteryTaskId(request))
-      if (!ownerId) return NextResponse.json({ error: '抽奖任务不存在，请刷新后重试。' }, { status: 404 })
+      session = await loadSessionById(sessionId)
       if (!session) return NextResponse.json({ error: '头脑风暴活动不存在，请刷新后重试。' }, { status: 404 })
-      taskId = ownerId
+      taskId = session.userId
     } else {
       const linked = await getLotteryTaskId(request)
       if (!linked) return NextResponse.json({ error: '抽奖任务不存在，请刷新后重试。' }, { status: 404 })
@@ -131,9 +116,12 @@ export async function GET(request: Request) {
     const effectiveRoundId = session?.roundId ?? roundId!
     if (!session) return NextResponse.json({ session: null, teams: await loadTeams(userId, effectiveRoundId) })
 
-    const teams = await loadTeams(userId, session.roundId)
-    const ideas = await loadIdeas(userId, session.id)
-    const votes = await loadVotes(userId, session.id)
+    const [teams, ideas, votes, displayByPerson] = await Promise.all([
+      loadTeams(userId, session.roundId),
+      loadIdeas(userId, session.id),
+      loadVotes(userId, session.id),
+      loadDisplayNames(userId),
+    ])
     const viewerPersonId = url.searchParams.get('personId') || null
     const viewerTeam = viewerPersonId ? teams.find((team) => personInTeam(team, viewerPersonId)) ?? null : null
 
@@ -150,17 +138,18 @@ export async function GET(request: Request) {
       map.set(vote.ideaId, (map.get(vote.ideaId) ?? 0) + 1)
     }
 
-    const displayByPerson = await loadDisplayNames(userId)
     // 全场投票阶段对所有队员公开各队入围想法（入围内容已在队内投票中选出，需要让所有人能投别队的入围）
     const finalPublic = session.stage === 'final_vote' || session.stage === 'ended'
     const teamViews = teams.map((team) => {
       const teamIdeas = ideas.filter((idea) => idea.teamId === team.id)
+      const activeMemberCount = new Set(teamIdeas.map((idea) => idea.authorPersonId)).size
       const visible = seeAll || finalPublic || (viewerTeam && viewerTeam.id === team.id)
       return {
         id: team.id,
         name: team.name,
         members: team.members.map((member) => ({ ...member, displayName: displayByPerson.get(member.personId) || member.personName })),
         ideaCount: teamIdeas.length,
+        activeMemberCount,
         ideas: visible
           ? teamIdeas.map((idea) => ({
               id: idea.id, sectionKey: idea.sectionKey, authorPersonId: idea.authorPersonId,
@@ -211,13 +200,10 @@ export async function POST(request: Request) {
     if (!isObject(body)) return NextResponse.json({ error: '请求内容无效。' }, { status: 400 })
     const action = body.action
 
-    // 开局必须带分队轮次所在的 taskId；队员操作（贴想法/投票）按 sessionId 定位活动所属任务，
-    // 队员链接里不一定带 taskId，因此不能用请求里的 taskId 去限制。
-    const linkedUserId = await getLotteryTaskId(request)
-    if (!linkedUserId) return NextResponse.json({ error: '抽奖任务不存在，请刷新后重试。' }, { status: 404 })
-
     // 开局：新开一场活动。同一轮次上已有的活动会被替换（新活动覆盖旧活动）
     if (action === 'create') {
+      const linkedUserId = await getLotteryTaskId(request)
+      if (!linkedUserId) return NextResponse.json({ error: '抽奖任务不存在，请刷新后重试。' }, { status: 404 })
       const roundId = typeof body.roundId === 'string' ? body.roundId : ''
       if (!roundId) return NextResponse.json({ error: '缺少分队轮次。' }, { status: 400 })
       if (!isFrameworkKey(body.framework)) return NextResponse.json({ error: '未知的头脑风暴模板。' }, { status: 400 })
@@ -233,13 +219,17 @@ export async function POST(request: Request) {
       if (!round) return NextResponse.json({ error: '分队轮次不存在，请刷新后重试。' }, { status: 404 })
 
       // 同一轮次只保留一场：清掉本轮旧场次、旧想法，以及这些旧想法的票（不影响其他轮次）
-      const oldSessions = await db.select({ id: brainstormSessions.id }).from(brainstormSessions)
-        .where(and(eq(brainstormSessions.userId, linkedUserId), eq(brainstormSessions.roundId, roundId)))
-      const oldIdeas = await db.select({ id: brainstormIdeas.id }).from(brainstormIdeas)
-        .where(and(eq(brainstormIdeas.userId, linkedUserId), eq(brainstormIdeas.roundId, roundId)))
+      const [oldSessions, oldIdeas] = await Promise.all([
+        db.select({ id: brainstormSessions.id }).from(brainstormSessions)
+          .where(and(eq(brainstormSessions.userId, linkedUserId), eq(brainstormSessions.roundId, roundId))),
+        db.select({ id: brainstormIdeas.id }).from(brainstormIdeas)
+          .where(and(eq(brainstormIdeas.userId, linkedUserId), eq(brainstormIdeas.roundId, roundId))),
+      ])
       if (oldIdeas.length) await db.delete(brainstormVotes).where(inArray(brainstormVotes.ideaId, oldIdeas.map((idea) => idea.id)))
-      await db.delete(brainstormIdeas).where(and(eq(brainstormIdeas.userId, linkedUserId), eq(brainstormIdeas.roundId, roundId)))
-      if (oldSessions.length) await db.delete(brainstormSessions).where(inArray(brainstormSessions.id, oldSessions.map((s) => s.id)))
+      await Promise.all([
+        db.delete(brainstormIdeas).where(and(eq(brainstormIdeas.userId, linkedUserId), eq(brainstormIdeas.roundId, roundId))),
+        oldSessions.length ? db.delete(brainstormSessions).where(inArray(brainstormSessions.id, oldSessions.map((s) => s.id))) : Promise.resolve(),
+      ])
 
       const [created] = await db.insert(brainstormSessions).values({
         id: randomUUID(), userId: linkedUserId, roundId, framework, visibility, sections: sectionList,
@@ -248,15 +238,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ session: { id: created.id, roundId, framework } }, { status: 201 })
     }
 
-    // 贴想法 / 投票 / 改阶段：活动可能属于与链接不同的任务，先按 sessionId 定位活动
+    // 贴想法 / 投票 / 改阶段：直接按 sessionId 主键定位活动（1 次 SQL）
     const sessionId = typeof body.sessionId === 'string' ? body.sessionId : ''
-    const activity = sessionId ? await resolveActivity(request, sessionId) : { session: null }
-    const session = activity.session
+    const session = sessionId ? await loadSessionById(sessionId) : null
     if (!session) return NextResponse.json({ error: '头脑风暴活动不存在，请刷新后重试。' }, { status: 404 })
     const userId = session.userId
-    const teams = await loadTeams(userId, session.roundId)
 
-    // 阶段切换 / 修改可见范围 / 重新计时
+    // 阶段切换 / 修改可见范围 / 重新计时 / 加时
     if (action === 'update') {
       const patch: Record<string, unknown> = {}
       if (body.stage !== undefined) {
@@ -267,6 +255,18 @@ export async function POST(request: Request) {
       if (isVisibility(body.visibility)) patch.visibility = body.visibility
       if (typeof body.durationSeconds === 'number' && body.durationSeconds >= 60 && body.durationSeconds <= 3600) {
         patch.durationSeconds = Math.round(body.durationSeconds)
+      }
+      if (typeof body.extendSeconds === 'number' && body.extendSeconds >= 30 && body.extendSeconds <= 1800) {
+        if (session.stage !== 'collecting') return NextResponse.json({ error: '只有收集阶段可以加时。' }, { status: 409 })
+        const extra = Math.round(body.extendSeconds)
+        const now = Date.now()
+        const end = session.startedAt ? session.startedAt.getTime() + session.durationSeconds * 1000 : 0
+        if (!session.startedAt || end <= now) {
+          patch.startedAt = new Date(now)
+          patch.durationSeconds = extra
+        } else {
+          patch.durationSeconds = Math.min(7200, session.durationSeconds + extra)
+        }
       }
       if (body.restart === true) {
         patch.startedAt = new Date()
@@ -285,18 +285,68 @@ export async function POST(request: Request) {
       const personId = typeof body.personId === 'string' ? body.personId : ''
       const content = typeof body.content === 'string' ? body.content.trim() : ''
       const sectionKey = typeof body.sectionKey === 'string' ? body.sectionKey.slice(0, 40) : ''
-      const team = teams.find((t) => t.id === teamId)
-      if (!team) return NextResponse.json({ error: '所在队伍不存在。' }, { status: 404 })
-      if (!personInTeam(team, personId)) return NextResponse.json({ error: '你不在这一队，请从名单中选择自己。' }, { status: 403 })
       if (!content || content.length > MAX_CONTENT) return NextResponse.json({ error: `想法需为 1-${MAX_CONTENT} 个字符。` }, { status: 400 })
       if (!collectingOpen(session)) return NextResponse.json({ error: '收集阶段已结束。' }, { status: 409 })
       const sections = session.sections as SectionDef[]
       if (sections.length && !sections.some((s) => s.key === sectionKey)) return NextResponse.json({ error: '栏目不存在。' }, { status: 400 })
+      const teams = await loadTeams(userId, session.roundId)
+      const team = teams.find((t) => t.id === teamId)
+      if (!team) return NextResponse.json({ error: '所在队伍不存在。' }, { status: 404 })
+      if (!personInTeam(team, personId)) return NextResponse.json({ error: '你不在这一队，请从名单中选择自己。' }, { status: 403 })
       const [idea] = await db.insert(brainstormIdeas).values({
         id: randomUUID(), userId, roundId: session.roundId, sessionId: session.id, teamId,
         sectionKey: sections.length ? sectionKey : '', authorPersonId: personId, content,
-      }).returning({ id: brainstormSessions.id })
+      }).returning({ id: brainstormIdeas.id })
       return NextResponse.json({ idea }, { status: 201 })
+    }
+
+    // 编辑想法：仅收集阶段且未超时，作者本人可修改自己的想法
+    if (action === 'editIdea') {
+      const ideaId = typeof body.ideaId === 'string' ? body.ideaId : ''
+      const personId = typeof body.personId === 'string' ? body.personId : ''
+      const content = typeof body.content === 'string' ? body.content.trim() : ''
+      if (!content || content.length > MAX_CONTENT) return NextResponse.json({ error: `想法需为 1-${MAX_CONTENT} 个字符。` }, { status: 400 })
+      if (!collectingOpen(session)) return NextResponse.json({ error: '收集阶段已结束，不能再修改。' }, { status: 409 })
+      const [teams, [idea]] = await Promise.all([
+        loadTeams(userId, session.roundId),
+        db.select({ id: brainstormIdeas.id, teamId: brainstormIdeas.teamId, authorPersonId: brainstormIdeas.authorPersonId })
+          .from(brainstormIdeas)
+          .where(and(eq(brainstormIdeas.id, ideaId), eq(brainstormIdeas.sessionId, session.id), eq(brainstormIdeas.userId, userId)))
+          .limit(1),
+      ])
+      if (!idea) return NextResponse.json({ error: '想法不存在。' }, { status: 404 })
+      if (idea.authorPersonId !== personId) return NextResponse.json({ error: '只能修改自己写的想法。' }, { status: 403 })
+      const team = teams.find((t) => t.id === idea.teamId)
+      if (!personInTeam(team, personId)) return NextResponse.json({ error: '你不在这一队，请从名单中选择自己。' }, { status: 403 })
+      await db.update(brainstormIdeas).set({ content })
+        .where(and(eq(brainstormIdeas.id, idea.id), eq(brainstormIdeas.userId, userId)))
+      return NextResponse.json({ updated: true })
+    }
+
+    // 删除想法：队员收集阶段可删自己的；主持人（host: true）任意阶段可删任意想法，并清理关联票
+    if (action === 'deleteIdea') {
+      const ideaId = typeof body.ideaId === 'string' ? body.ideaId : ''
+      const personId = typeof body.personId === 'string' ? body.personId : ''
+      const isHost = body.host === true
+      const ideaQuery = db.select({ id: brainstormIdeas.id, teamId: brainstormIdeas.teamId, authorPersonId: brainstormIdeas.authorPersonId })
+        .from(brainstormIdeas)
+        .where(and(eq(brainstormIdeas.id, ideaId), eq(brainstormIdeas.sessionId, session.id), eq(brainstormIdeas.userId, userId)))
+        .limit(1)
+      const [teams, [idea]] = isHost
+        ? [[] as TeamRow[], await ideaQuery]
+        : await Promise.all([loadTeams(userId, session.roundId), ideaQuery])
+      if (!idea) return NextResponse.json({ error: '想法不存在。' }, { status: 404 })
+      if (!isHost) {
+        if (!collectingOpen(session)) return NextResponse.json({ error: '收集阶段已结束，不能再撤回。' }, { status: 409 })
+        if (idea.authorPersonId !== personId) return NextResponse.json({ error: '只能撤回自己写的想法。' }, { status: 403 })
+        const team = teams.find((t) => t.id === idea.teamId)
+        if (!personInTeam(team, personId)) return NextResponse.json({ error: '你不在这一队，请从名单中选择自己。' }, { status: 403 })
+      }
+      await Promise.all([
+        db.delete(brainstormVotes).where(and(eq(brainstormVotes.ideaId, idea.id), eq(brainstormVotes.userId, userId))),
+        db.delete(brainstormIdeas).where(and(eq(brainstormIdeas.id, idea.id), eq(brainstormIdeas.userId, userId))),
+      ])
+      return NextResponse.json({ deleted: true })
     }
 
     // 投票：team 阶段只能投本队想法；final 阶段只能投各队 Top（队内票选出的入围想法）
@@ -306,8 +356,13 @@ export async function POST(request: Request) {
       const voterPersonId = typeof body.voterPersonId === 'string' ? body.voterPersonId : ''
       const scope = body.scope
       if (scope !== 'team' && scope !== 'final') return NextResponse.json({ error: '投票范围不正确。' }, { status: 400 })
-      const [idea] = await db.select({ id: brainstormIdeas.id, teamId: brainstormIdeas.teamId }).from(brainstormIdeas)
-        .where(and(eq(brainstormIdeas.id, ideaId), eq(brainstormIdeas.sessionId, session.id), eq(brainstormIdeas.userId, userId))).limit(1)
+      const [teams, [idea], myVotes] = await Promise.all([
+        loadTeams(userId, session.roundId),
+        db.select({ id: brainstormIdeas.id, teamId: brainstormIdeas.teamId }).from(brainstormIdeas)
+          .where(and(eq(brainstormIdeas.id, ideaId), eq(brainstormIdeas.sessionId, session.id), eq(brainstormIdeas.userId, userId))).limit(1),
+        db.select({ id: brainstormVotes.id, ideaId: brainstormVotes.ideaId }).from(brainstormVotes)
+          .where(and(eq(brainstormVotes.sessionId, session.id), eq(brainstormVotes.voterPersonId, voterPersonId), eq(brainstormVotes.scope, scope))),
+      ])
       if (!idea) return NextResponse.json({ error: '想法不存在。' }, { status: 404 })
       const voterTeam = teams.find((t) => personInTeam(t, voterPersonId))
       if (!voterTeam) return NextResponse.json({ error: '你不在本轮名单里，请从名单中选择自己。' }, { status: 403 })
@@ -317,15 +372,11 @@ export async function POST(request: Request) {
         if (idea.teamId !== voterTeam.id) return NextResponse.json({ error: '只能给本队的想法投票。' }, { status: 403 })
       } else {
         if (session.stage !== 'final_vote') return NextResponse.json({ error: '当前不在全场投票阶段。' }, { status: 409 })
-        const ideas = await loadIdeas(userId, session.id)
-        const votes = await loadVotes(userId, session.id)
+        const [ideas, votes] = await Promise.all([loadIdeas(userId, session.id), loadVotes(userId, session.id)])
         const top = topByScope(ideas, votes, 'team', MAX_VOTES_TEAM)
         if (!top.has(idea.id)) return NextResponse.json({ error: '只能给入围想法投票。' }, { status: 403 })
       }
 
-      // 限票数：同 scope 下同一人最多 N 票
-      const myVotes = await db.select({ id: brainstormVotes.id, ideaId: brainstormVotes.ideaId }).from(brainstormVotes)
-        .where(and(eq(brainstormVotes.sessionId, session.id), eq(brainstormVotes.voterPersonId, voterPersonId), eq(brainstormVotes.scope, scope)))
       if (myVotes.some((v) => v.ideaId === idea.id)) {
         // 再次点击 = 取消投票
         await db.delete(brainstormVotes).where(and(eq(brainstormVotes.ideaId, idea.id), eq(brainstormVotes.voterPersonId, voterPersonId), eq(brainstormVotes.userId, userId)))
